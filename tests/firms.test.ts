@@ -54,6 +54,13 @@ describe("capFires", () => {
     expect(capFires(fires, 3).map((f) => f.frp)).toEqual([10, 9, 8]);
   });
 
+  test("does not mutate its input", () => {
+    const fires = [5, 1, 9].map(fire);
+    const before = structuredClone(fires);
+    capFires(fires, 2);
+    expect(fires).toEqual(before);
+  });
+
   test("MAX_FIRES is 4000", () => {
     expect(MAX_FIRES).toBe(4000);
   });

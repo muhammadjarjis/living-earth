@@ -1,6 +1,19 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
+
+// Next's data cache does not exist in Vitest: record how unstable_cache is configured
+// and call the wrapped function directly.
+const cacheCalls = vi.hoisted(
+  () => [] as { fn: () => Promise<unknown>; keyParts: string[]; options: unknown }[],
+);
+vi.mock("next/cache", () => ({
+  unstable_cache: (fn: () => Promise<unknown>, keyParts: string[], options: unknown) => {
+    cacheCalls.push({ fn, keyParts, options });
+    return fn;
+  },
+}));
+
 import { GET, revalidate } from "../app/api/fires/route";
 
 const csv = readFileSync(join(process.cwd(), "tests/fixtures/firms-viirs.csv"), "utf8");
@@ -13,20 +26,28 @@ afterEach(() => {
 });
 
 function spyLogs() {
-  return [
-    vi.spyOn(console, "error").mockImplementation(() => {}),
-    vi.spyOn(console, "warn").mockImplementation(() => {}),
-    vi.spyOn(console, "log").mockImplementation(() => {}),
-  ];
+  return {
+    error: vi.spyOn(console, "error").mockImplementation(() => {}),
+    warn: vi.spyOn(console, "warn").mockImplementation(() => {}),
+    log: vi.spyOn(console, "log").mockImplementation(() => {}),
+  };
 }
 
 function expectKeyNotLogged(spies: ReturnType<typeof spyLogs>) {
-  for (const spy of spies) {
+  for (const spy of Object.values(spies)) {
     expect(JSON.stringify(spy.mock.calls.map((args) => args.map(String)))).not.toContain(FAKE_KEY);
   }
 }
 
 describe("GET /api/fires", () => {
+  test("caches the parsed result for 10 min under a fixed key, never the map key", () => {
+    expect(revalidate).toBe(600);
+    expect(cacheCalls).toHaveLength(1);
+    expect(cacheCalls[0].options).toEqual({ revalidate: 600 });
+    expect(cacheCalls[0].keyParts.length).toBeGreaterThan(0);
+    expect(JSON.stringify(cacheCalls[0])).not.toContain(FAKE_KEY);
+  });
+
   test("503 fires_unconfigured when the key is missing, without calling fetch", async () => {
     vi.stubEnv("FIRMS_MAP_KEY", undefined);
     const fetchMock = vi.fn();
@@ -41,8 +62,7 @@ describe("GET /api/fires", () => {
 
   test("200 with fires from FIRMS, key never in the body", async () => {
     vi.stubEnv("FIRMS_MAP_KEY", FAKE_KEY);
-    const fetchMock = vi.fn().mockResolvedValue(new Response(csv));
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(csv)));
 
     const res = await GET();
     const body = await res.json();
@@ -54,19 +74,19 @@ describe("GET /api/fires", () => {
     expect(JSON.stringify(body)).not.toContain(FAKE_KEY);
   });
 
-  test("fetches FIRMS with the key, a 10-min cache and a timeout signal", async () => {
-    vi.stubEnv("FIRMS_MAP_KEY", FAKE_KEY);
+  test("fetches FIRMS uncached (no-store) with the encoded key and a timeout signal", async () => {
+    vi.stubEnv("FIRMS_MAP_KEY", "a/b c");
     const fetchMock = vi.fn().mockResolvedValue(new Response(csv));
     vi.stubGlobal("fetch", fetchMock);
 
     await GET();
 
-    expect(revalidate).toBe(600);
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe(
-      `https://firms.modaps.eosdis.nasa.gov/api/area/csv/${FAKE_KEY}/VIIRS_SNPP_NRT/world/1`,
+      "https://firms.modaps.eosdis.nasa.gov/api/area/csv/a%2Fb%20c/VIIRS_SNPP_NRT/world/1",
     );
-    expect(init.next).toEqual({ revalidate: 600 });
+    expect(init.cache).toBe("no-store");
+    expect(init.next).toBeUndefined();
     expect(init.signal).toBeInstanceOf(AbortSignal);
   });
 
@@ -83,7 +103,7 @@ describe("GET /api/fires", () => {
     expect(body.items[3999].frp).toBe(5);
   });
 
-  test.each([
+  const failures: [string, () => Promise<Response>][] = [
     ["Invalid MAP_KEY. with status 200", () => Promise.resolve(new Response("Invalid MAP_KEY."))],
     ["an HTML error page", () => Promise.resolve(new Response("<html>Error</html>"))],
     ["an empty body", () => Promise.resolve(new Response(""))],
@@ -92,7 +112,9 @@ describe("GET /api/fires", () => {
       "a rejection that mentions the URL",
       () => Promise.reject(new Error(`fetch failed: https://firms.example/${FAKE_KEY}/x`)),
     ],
-  ])("502 fires_unavailable on %s, key not leaked", async (_name, impl) => {
+  ];
+
+  test.each(failures)("502 fires_unavailable on %s, key not leaked", async (_name, impl) => {
     vi.stubEnv("FIRMS_MAP_KEY", FAKE_KEY);
     vi.stubGlobal("fetch", vi.fn().mockImplementation(impl));
     const spies = spyLogs();
@@ -103,6 +125,25 @@ describe("GET /api/fires", () => {
     expect(res.status).toBe(502);
     expect(JSON.parse(text)).toEqual({ error: "fires_unavailable" });
     expect(text).not.toContain(FAKE_KEY);
+    expect(spies.error).toHaveBeenCalledWith("fires upstream failed");
     expectKeyNotLogged(spies);
   });
+
+  test.each(failures)(
+    "the cached function throws a generic error on %s, so the failure is not cached",
+    async (_name, impl) => {
+      vi.stubEnv("FIRMS_MAP_KEY", FAKE_KEY);
+      vi.stubGlobal("fetch", vi.fn().mockImplementation(impl));
+
+      const err = await cacheCalls[0].fn().then(
+        () => null,
+        (e: unknown) => e,
+      );
+
+      expect(err).toBeInstanceOf(Error);
+      expect((err as Error).message).toBe("fires_unavailable");
+      expect((err as Error).cause).toBeUndefined();
+      expect(String((err as Error).stack)).not.toContain(FAKE_KEY);
+    },
+  );
 });
