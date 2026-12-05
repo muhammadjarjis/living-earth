@@ -1,26 +1,35 @@
 @import "tailwindcss";
 
+/* Design tokens: DESIGN.md (direction A "Sunline"). Dark only. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #05070b;
+  --foreground: #f3efe7;
+  --muted: #a9b3c1;
+  --scrim: rgb(11 18 32 / 0.7);
+  --quake: #ff6a5a;
+  --fire: #ffb547;
+  --live: #6fe3b4;
+  --atmosphere: #7db7ff;
+  --city-lights: #9fb3cc;
+  color-scheme: dark;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-muted: var(--muted);
+  --color-scrim: var(--scrim);
+  --color-quake: var(--quake);
+  --color-fire: var(--fire);
+  --color-live: var(--live);
+  --color-atmosphere: var(--atmosphere);
+  --font-display: var(--font-instrument-serif);
+  --font-sans: var(--font-hanken-grotesk);
+  --font-mono: var(--font-jetbrains-mono);
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-hanken-grotesk), system-ui, sans-serif;
 }
