@@ -1,0 +1,53 @@
+{
+  "type": "FeatureCollection",
+  "metadata": {
+    "generated": 1764918000000,
+    "url": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson",
+    "title": "USGS Magnitude 2.5+ Earthquakes, Past Day",
+    "status": 200,
+    "api": "1.14.1",
+    "count": 3
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "mag": 4.7,
+        "place": "45 km SE of Hualien City, Taiwan",
+        "time": 1764910000000,
+        "updated": 1764911000000,
+        "type": "earthquake",
+        "title": "M 4.7 - 45 km SE of Hualien City, Taiwan"
+      },
+      "geometry": { "type": "Point", "coordinates": [121.9, 23.7, 10.5] },
+      "id": "us7000abcd"
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "mag": null,
+        "place": "10 km N of Somewhere, Alaska",
+        "time": 1764905000000,
+        "updated": 1764906000000,
+        "type": "earthquake",
+        "title": "M ? - 10 km N of Somewhere, Alaska"
+      },
+      "geometry": { "type": "Point", "coordinates": [-150.1, 61.2, 35] },
+      "id": "ak0251xyz"
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "mag": 5.1,
+        "place": "Fiji region",
+        "time": 1764900000000,
+        "updated": 1764901000000,
+        "type": "earthquake",
+        "title": "M 5.1 - Fiji region"
+      },
+      "geometry": { "type": "Point", "coordinates": [179.9, -17.8, 580.2] },
+      "id": "us7000efgh"
+    }
+  ],
+  "bbox": [-150.1, -17.8, 10.5, 179.9, 61.2, 580.2]
+}
