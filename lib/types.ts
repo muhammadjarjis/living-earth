@@ -21,3 +21,6 @@ export type Fire = {
 export type LiveResponse<T> = { items: T[]; fetchedAt: string; source: string };
 
 export type RenderMode = "full" | "lite" | "static";
+
+/** /api/fires body: a LiveResponse plus the FIRMS source that had data, for the credits. */
+export type FiresResponse = LiveResponse<Fire> & { satellite: string };

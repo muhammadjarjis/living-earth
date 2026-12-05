@@ -1,41 +1,62 @@
 import { unstable_cache } from "next/cache";
-import { MAX_FIRES, capFires, parseFirmsCsv } from "../../../lib/data/firms";
-import type { Fire, LiveResponse } from "../../../lib/types";
+import { FIRMS_SOURCES, MAX_FIRES, capFires, isFirmsCsv, parseFirmsCsv } from "../../../lib/data/firms";
+import type { FiresResponse } from "../../../lib/types";
 
 export const revalidate = 600;
+/** Worst case is the 15 s fetch budget below, plus parsing. */
+export const maxDuration = 20;
+
+const PER_SOURCE_TIMEOUT_MS = 8000;
+const TOTAL_BUDGET_MS = 15_000;
+const MIN_ATTEMPT_MS = 1000;
 
 /**
- * Fetch + parse + cap, uncached. The raw world CSV (several MB) must not enter Next's
- * fetch data cache: entries over 2 MB make Next log the full fetch URL, which holds the key.
- * Failures throw a fresh, generic error (no cause) so they are never cached and
- * never carry the URL into Next's revalidation logs.
+ * Try FIRMS_SOURCES in order and return the first with ≥ 1 fire, parsed and capped, uncached.
+ * The raw world CSV (several MB) must not enter Next's fetch data cache: entries over 2 MB make
+ * Next log the full fetch URL, which holds the key. Logs name the source only (not secret),
+ * never the URL, the key or a raw error. Total failure throws a fresh, generic error (no cause),
+ * so it is never cached and carries no URL into Next's revalidation logs.
  */
-async function fetchFires(): Promise<LiveResponse<Fire>> {
+async function fetchFires(): Promise<FiresResponse> {
   // Server-only secret: read here, never passed as an argument (args become the cache key).
   const key = encodeURIComponent(process.env.FIRMS_MAP_KEY ?? "");
-  try {
-    const res = await fetch(
-      `https://firms.modaps.eosdis.nasa.gov/api/area/csv/${key}/VIIRS_SNPP_NRT/world/1`,
-      { cache: "no-store", signal: AbortSignal.timeout(8000) },
-    );
-    if (!res.ok) throw new Error();
+  const deadline = Date.now() + TOTAL_BUDGET_MS;
 
-    // FIRMS answers 200 with plain text (e.g. "Invalid MAP_KEY.") on errors, which parses to [].
-    const fires = parseFirmsCsv(await res.text());
-    if (fires.length === 0) throw new Error();
+  for (const satellite of FIRMS_SOURCES) {
+    const timeoutMs = Math.min(PER_SOURCE_TIMEOUT_MS, deadline - Date.now());
+    if (timeoutMs < MIN_ATTEMPT_MS) break;
 
-    return {
-      items: capFires(fires, MAX_FIRES),
-      fetchedAt: new Date().toISOString(),
-      source: "NASA FIRMS",
-    };
-  } catch {
-    throw new Error("fires_unavailable");
+    let csv: string;
+    try {
+      const res = await fetch(
+        `https://firms.modaps.eosdis.nasa.gov/api/area/csv/${key}/${satellite}/world/1`,
+        { cache: "no-store", signal: AbortSignal.timeout(timeoutMs) },
+      );
+      if (!res.ok) throw new Error();
+      csv = await res.text();
+    } catch {
+      console.warn("fires source failed", satellite);
+      continue;
+    }
+
+    const fires = parseFirmsCsv(csv);
+    if (fires.length > 0) {
+      return {
+        items: capFires(fires, MAX_FIRES),
+        fetchedAt: new Date().toISOString(),
+        source: "NASA FIRMS",
+        satellite,
+      };
+    }
+    // A valid header with no rows is an empty source; anything else ("Invalid MAP_KEY.", HTML) failed.
+    console.warn(isFirmsCsv(csv) ? "fires source empty" : "fires source failed", satellite);
   }
+  throw new Error("fires_unavailable");
 }
 
-// Caches the small parsed result (≤ 4000 fires) for 10 min under a fixed key.
-const getFires = unstable_cache(fetchFires, ["firms-viirs-snpp-world-1d"], { revalidate: 600 });
+// Caches the small parsed result (≤ 4000 fires) for 10 min under a fixed key. "v2": the cached
+// value gained `satellite`, so entries from the single-source version are never served.
+const getFires = unstable_cache(fetchFires, ["firms-viirs-world-1d", "v2"], { revalidate: 600 });
 
 export async function GET() {
   if (!process.env.FIRMS_MAP_KEY) {

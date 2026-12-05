@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { MAX_FIRES, capFires, parseFirmsCsv } from "../lib/data/firms";
+import { MAX_FIRES, capFires, isFirmsCsv, parseFirmsCsv } from "../lib/data/firms";
 import type { Fire } from "../lib/types";
 
 const csv = readFileSync(join(process.cwd(), "tests/fixtures/firms-viirs.csv"), "utf8");
@@ -63,5 +63,18 @@ describe("capFires", () => {
 
   test("MAX_FIRES is 4000", () => {
     expect(MAX_FIRES).toBe(4000);
+  });
+});
+
+describe("isFirmsCsv", () => {
+  test("a valid header with no rows is still FIRMS CSV (an empty source, not an error)", () => {
+    expect(isFirmsCsv(HEADER + "\n")).toBe(true);
+    expect(isFirmsCsv(csv)).toBe(true);
+  });
+
+  test("error text, HTML and empty bodies are not", () => {
+    expect(isFirmsCsv("")).toBe(false);
+    expect(isFirmsCsv("Invalid MAP_KEY.")).toBe(false);
+    expect(isFirmsCsv("<html><body>Service Unavailable</body></html>")).toBe(false);
   });
 });

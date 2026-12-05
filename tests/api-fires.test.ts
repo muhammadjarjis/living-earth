@@ -14,10 +14,15 @@ vi.mock("next/cache", () => ({
   },
 }));
 
-import { GET, revalidate } from "../app/api/fires/route";
+import { GET, maxDuration, revalidate } from "../app/api/fires/route";
+import { FIRMS_SOURCES } from "../lib/data/firms";
 
 const csv = readFileSync(join(process.cwd(), "tests/fixtures/firms-viirs.csv"), "utf8");
 const FAKE_KEY = "SECRET123";
+const HEADER_ONLY = csv.split("\n")[0] + "\n";
+const urlFor = (source: string) =>
+  `https://firms.modaps.eosdis.nasa.gov/api/area/csv/${FAKE_KEY}/${source}/world/1`;
+const sourceOf = (url: string) => url.split("/")[7];
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -83,7 +88,7 @@ describe("GET /api/fires", () => {
 
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe(
-      "https://firms.modaps.eosdis.nasa.gov/api/area/csv/a%2Fb%20c/VIIRS_SNPP_NRT/world/1",
+      "https://firms.modaps.eosdis.nasa.gov/api/area/csv/a%2Fb%20c/VIIRS_NOAA20_NRT/world/1",
     );
     expect(init.cache).toBe("no-store");
     expect(init.next).toBeUndefined();
@@ -146,4 +151,167 @@ describe("GET /api/fires", () => {
       expect(String((err as Error).stack)).not.toContain(FAKE_KEY);
     },
   );
+});
+
+describe("GET /api/fires — falls back across VIIRS sources", () => {
+  /** fetch mock answering per source; unknown sources fail the test. */
+  function stubSources(bySource: Record<string, () => Promise<Response>>) {
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
+      const answer = bySource[sourceOf(url)];
+      if (!answer) throw new Error(`unexpected source ${sourceOf(url)}`);
+      return answer();
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+  const ok = () => Promise.resolve(new Response(csv));
+  const empty = () => Promise.resolve(new Response(HEADER_ONLY));
+  const calledSources = (fetchMock: ReturnType<typeof vi.fn>) =>
+    fetchMock.mock.calls.map(([url]) => sourceOf(url as string));
+
+  test("source order is NOAA-20 → NOAA-21 → Suomi NPP, and the route allows 20 s", () => {
+    expect(FIRMS_SOURCES).toEqual(["VIIRS_NOAA20_NRT", "VIIRS_NOAA21_NRT", "VIIRS_SNPP_NRT"]);
+    expect(maxDuration).toBe(20);
+  });
+
+  test("first source has data → uses it and calls fetch exactly once", async () => {
+    vi.stubEnv("FIRMS_MAP_KEY", FAKE_KEY);
+    const fetchMock = stubSources({ VIIRS_NOAA20_NRT: ok });
+
+    const body = await (await GET()).json();
+
+    expect(calledSources(fetchMock)).toEqual(["VIIRS_NOAA20_NRT"]);
+    expect(body).toMatchObject({ source: "NASA FIRMS", satellite: "VIIRS_NOAA20_NRT" });
+    expect(body.items).toHaveLength(5);
+  });
+
+  test("first source header only → falls back to the second", async () => {
+    vi.stubEnv("FIRMS_MAP_KEY", FAKE_KEY);
+    const spies = spyLogs();
+    const fetchMock = stubSources({ VIIRS_NOAA20_NRT: empty, VIIRS_NOAA21_NRT: ok });
+
+    const res = await GET();
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      urlFor("VIIRS_NOAA20_NRT"),
+      urlFor("VIIRS_NOAA21_NRT"),
+    ]);
+    expect(body).toMatchObject({ source: "NASA FIRMS", satellite: "VIIRS_NOAA21_NRT" });
+    expect(body.items).toHaveLength(5);
+    expect(spies.warn).toHaveBeenCalledWith("fires source empty", "VIIRS_NOAA20_NRT");
+    expectKeyNotLogged(spies);
+  });
+
+  test("first and second header only → third", async () => {
+    vi.stubEnv("FIRMS_MAP_KEY", FAKE_KEY);
+    spyLogs();
+    const fetchMock = stubSources({ VIIRS_NOAA20_NRT: empty, VIIRS_NOAA21_NRT: empty, VIIRS_SNPP_NRT: ok });
+
+    const body = await (await GET()).json();
+
+    expect(calledSources(fetchMock)).toEqual([...FIRMS_SOURCES]);
+    expect(body.satellite).toBe("VIIRS_SNPP_NRT");
+  });
+
+  test("all three header only → 502 fires_unavailable", async () => {
+    vi.stubEnv("FIRMS_MAP_KEY", FAKE_KEY);
+    const spies = spyLogs();
+    const fetchMock = stubSources({ VIIRS_NOAA20_NRT: empty, VIIRS_NOAA21_NRT: empty, VIIRS_SNPP_NRT: empty });
+
+    const res = await GET();
+
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({ error: "fires_unavailable" });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(spies.error).toHaveBeenCalledWith("fires upstream failed");
+  });
+
+  const firstFailures: [string, () => Promise<Response>][] = [
+    ["status 500", () => Promise.resolve(new Response("oops", { status: 500 }))],
+    ["a rejection", () => Promise.reject(new Error(`fetch failed ${urlFor("VIIRS_NOAA20_NRT")}`))],
+    ["Invalid MAP_KEY. with status 200", () => Promise.resolve(new Response("Invalid MAP_KEY."))],
+    ["an HTML page", () => Promise.resolve(new Response("<html>Error</html>"))],
+  ];
+
+  test.each(firstFailures)("first source fails with %s → still tries the next", async (_n, fail) => {
+    vi.stubEnv("FIRMS_MAP_KEY", FAKE_KEY);
+    const spies = spyLogs();
+    const fetchMock = stubSources({ VIIRS_NOAA20_NRT: fail, VIIRS_NOAA21_NRT: ok });
+
+    const res = await GET();
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(calledSources(fetchMock)).toEqual(["VIIRS_NOAA20_NRT", "VIIRS_NOAA21_NRT"]);
+    expect(body.satellite).toBe("VIIRS_NOAA21_NRT");
+    expect(spies.warn).toHaveBeenCalledWith("fires source failed", "VIIRS_NOAA20_NRT");
+    expectKeyNotLogged(spies);
+  });
+
+  test("first source times out → the next source is tried", async () => {
+    vi.stubEnv("FIRMS_MAP_KEY", FAKE_KEY);
+    spyLogs();
+    // The first timeout signal fires at once; later ones are real.
+    vi.spyOn(AbortSignal, "timeout").mockImplementationOnce(() => {
+      const c = new AbortController();
+      queueMicrotask(() => c.abort(new DOMException("timed out", "TimeoutError")));
+      return c.signal;
+    });
+    const hangUntilAborted = (_url: string, init: RequestInit) =>
+      new Promise<Response>((_, reject) => init.signal?.addEventListener("abort", () => reject(init.signal?.reason)));
+    const fetchMock = vi
+      .fn()
+      .mockImplementationOnce(hangUntilAborted)
+      .mockImplementation(() => Promise.resolve(new Response(csv)));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const body = await (await GET()).json();
+
+    expect(calledSources(fetchMock)).toEqual(["VIIRS_NOAA20_NRT", "VIIRS_NOAA21_NRT"]);
+    expect(body.satellite).toBe("VIIRS_NOAA21_NRT");
+  });
+
+  test("time budget: 8 s per source, 15 s in total, no source started with < 1 s left", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.stubEnv("FIRMS_MAP_KEY", FAKE_KEY);
+      spyLogs();
+      const timeouts: number[] = [];
+      vi.spyOn(AbortSignal, "timeout").mockImplementation((ms: number) => {
+        timeouts.push(ms);
+        return new AbortController().signal;
+      });
+      // Every source "hangs" for its whole timeout, then fails.
+      const fetchMock = vi.fn().mockImplementation(() => {
+        vi.setSystemTime(Date.now() + timeouts[timeouts.length - 1]);
+        return Promise.reject(new DOMException("timed out", "TimeoutError"));
+      });
+      vi.stubGlobal("fetch", fetchMock);
+
+      const res = await GET();
+
+      expect(res.status).toBe(502);
+      expect(timeouts).toEqual([8000, 7000]); // the third would have 0 ms left, so it is skipped
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test("cap 4000 by highest frp still applies to a fallback source", async () => {
+    vi.stubEnv("FIRMS_MAP_KEY", FAKE_KEY);
+    spyLogs();
+    const [header, row] = csv.split("\n");
+    const rows = Array.from({ length: 4005 }, (_, i) => row.replace(",12.5,D", `,${i},D`));
+    const big = () => Promise.resolve(new Response([header, ...rows].join("\n")));
+    stubSources({ VIIRS_NOAA20_NRT: empty, VIIRS_NOAA21_NRT: big });
+
+    const body = await (await GET()).json();
+
+    expect(body.items).toHaveLength(4000);
+    expect(body.items[0].frp).toBe(4004);
+    expect(body.satellite).toBe("VIIRS_NOAA21_NRT");
+  });
 });
