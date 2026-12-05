@@ -5,7 +5,9 @@
   --background: #05070b;
   --foreground: #f3efe7;
   --muted: #a9b3c1;
-  --scrim: rgb(11 18 32 / 0.7);
+  /* 0.85, not 0.7: muted text over this scrim on a white-lit globe stays ≥ 4.5:1 (5.8:1). */
+  --scrim: rgb(11 18 32 / 0.85);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --quake: #ff6a5a;
   --fire: #ffb547;
   --live: #6fe3b4;
@@ -32,4 +34,80 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-hanken-grotesk), system-ui, sans-serif;
+}
+
+/* Hero (DESIGN.md §4). The 3D camera frames the globe at ~82% of this square box, so
+   box = diameter / 0.82: mobile 120vw → 146vw, tablet 90vw → 110vw, desktop min(78svh, 58vw). */
+.globe-box {
+  position: absolute;
+  left: 50%;
+  top: 78%;
+  width: 146vw;
+  height: 146vw;
+  translate: -50% -50%;
+}
+@media (min-width: 768px) {
+  .globe-box {
+    width: 110vw;
+    height: 110vw;
+  }
+}
+@media (min-width: 1024px) {
+  .globe-box {
+    left: 64%;
+    top: 52%;
+    width: min(95svh, 71vw);
+    height: min(95svh, 71vw);
+  }
+}
+
+.hero-pad {
+  padding-inline: clamp(24px, 5vw, 80px);
+}
+
+/* Mobile and tablet: header and text sit on the scrim, fading out below the text. */
+@media (max-width: 1023.98px) {
+  .hero-top {
+    background: linear-gradient(to bottom, var(--scrim) calc(100% - 2rem), transparent);
+  }
+}
+
+/* Desktop: background → scrim across the whole text column (≥ 0.85 opaque under any text),
+   then transparent over 12vw. */
+.hero-scrim-desktop {
+  background: linear-gradient(
+    to right,
+    var(--background) clamp(24px, 5vw, 80px),
+    var(--scrim) calc(clamp(24px, 5vw, 80px) + 34rem),
+    transparent calc(clamp(24px, 5vw, 80px) + 34rem + 12vw)
+  );
+}
+
+.hero-link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  text-decoration: underline;
+  text-decoration-color: rgb(243 239 231 / 0.3);
+  text-underline-offset: 3px;
+}
+.hero-link:hover {
+  color: var(--foreground);
+}
+.hero-link:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 2px;
+}
+
+/* Headline intro: rises 12 px and fades in (800 ms, from 600 ms). None with reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .hero-rise {
+    animation: hero-rise 800ms var(--ease-out) 600ms both;
+  }
+}
+@keyframes hero-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
 }

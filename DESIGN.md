@@ -26,7 +26,7 @@ Defined in `app/globals.css` as CSS variables and Tailwind colours (`bg-backgrou
 | `--background` | `#05070B` | page and space | — |
 | `--foreground` | `#F3EFE7` | headline, counter, body | 17.6:1 |
 | `--muted` | `#A9B3C1` | status, legend, labels | 9.5:1 |
-| `--scrim` | `#0B1220` @ 70% | behind text that overlaps the globe | — |
+| `--scrim` | `#0B1220` @ 85% | behind text that overlaps the globe | worst case (over white): `--muted` 5.8:1, `--foreground` 10.6:1 |
 | `--quake` | `#FF6A5A` | quake rings, quake swatch | 7.2:1 |
 | `--fire` | `#FFB547` | fire points, fire swatch | 11.5:1 |
 | `--live` | `#6FE3B4` | live dot only | 12.8:1 |
@@ -183,8 +183,8 @@ durations 200 / 400 / 800 / 1600 ms. Animate only opacity and transform in the D
 | Counter | counts up once (800 ms); later updates cross-fade (200 ms) | cross-fade | number shown at once |
 | Callout | fades with visibility (200 ms) | same | instant |
 
-- **Pause button** (WCAG 2.2.2) in full mode: 44×44 px, `aria-pressed`, label "Pause rotation" /
-  "Resume rotation". Pauses rotation, pulse and flicker. Focus ring 2 px `--foreground`, offset 2 px.
+- **Pause button** (WCAG 2.2.2) in full mode: 44×44 px, label "Pause rotation" with `aria-pressed`
+  (the pressed state says it is paused; the label does not change, so the state is not said twice). Pauses rotation, pulse and flicker. Focus ring 2 px `--foreground`, offset 2 px.
 - `chooseRenderMode` maps reduced motion to `lite`; the hero also checks
   `prefers-reduced-motion` for its own DOM motion (CSS `@media (prefers-reduced-motion: reduce)`).
 
@@ -196,8 +196,10 @@ durations 200 / 400 / 800 / 1600 ms. Animate only opacity and transform in the D
 - `stale`: old count plus `(last update 2 h ago)` in `--muted`.
 - Layer `unavailable`: `Live fire data unavailable` / `Live quake data unavailable` in `--muted`,
   no accent colour; the other layer stays.
-- Live indicator: `● LIVE` (dot `--live`) only when both layers are `ok` and the newest `fetchedAt` is
-  ≤ 30 min old; otherwise `○ DELAYED` in `--muted`. Never show stale data as live.
+- Live indicator: `● LIVE` (dot `--live`) only when both layers are `ok` and each `fetchedAt` is
+  ≤ 30 min old. When exactly one layer is, `● LIVE · quakes only` / `● LIVE · fires only`. Otherwise
+  `○ DELAYED` in `--muted`; `○ LOADING` before the first answer. Never show stale data as live.
+- Status with one layer fresh and the other stale names both: `quakes updated 5 min ago · fires (last update 2 h ago)`.
 - Static mode: `public/fallback/earth.webp` (alt `Earth from space`) with the same text, counter
   and callout text.
 

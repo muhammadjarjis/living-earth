@@ -14,3 +14,8 @@ export function timeAgo(iso: string, now: number): string {
   const min = Math.floor(diffMs / 60_000);
   return min < 60 ? `${min} min ago` : `${Math.floor(min / 60)} h ago`;
 }
+
+/** One layer only, when the other is unavailable: "37 quakes in the last 24h". */
+export function formatLayerCounter(n: number, word: "fire" | "quake"): string {
+  return `${plural(n, word)} in the last 24h`;
+}

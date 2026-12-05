@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { formatCounter, timeAgo } from "../lib/format";
+import { formatCounter, formatLayerCounter, timeAgo } from "../lib/format";
 
 describe("formatCounter", () => {
   test("en-US grouping and plurals", () => {
@@ -43,5 +43,13 @@ describe("timeAgo", () => {
     expect(timeAgo("", now)).toBe("just now");
     expect(timeAgo(ago(-5 * MIN), now)).toBe("just now");
     expect(timeAgo(ago(5 * MIN), NaN)).toBe("just now");
+  });
+});
+
+describe("formatLayerCounter", () => {
+  test("one layer only, same wording as formatCounter", () => {
+    expect(formatLayerCounter(37, "quake")).toBe("37 quakes in the last 24h");
+    expect(formatLayerCounter(1, "fire")).toBe("1 fire in the last 24h");
+    expect(formatLayerCounter(1204, "fire")).toBe("1,204 fires in the last 24h");
   });
 });

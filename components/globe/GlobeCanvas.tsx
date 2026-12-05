@@ -11,11 +11,13 @@ import { subsolarPoint, sunDirection } from "../../lib/sun";
 import type { Fire, Quake, RenderMode } from "../../lib/types";
 import { Atmosphere } from "./Atmosphere";
 import { Earth } from "./Earth";
+import { markerScreen } from "./marker-screen";
 import { PointLayer, quakeSize, toFirePoints, toQuakePoints } from "./PointLayer";
 
 const LITE_MAX_FIRES = 1000;
 const PULSE_MAX_AGE_MS = 6 * 3_600_000;
-const CAMERA_DISTANCE = 3.2;
+/** At 4 radii with FOV 35° the globe fills ~82% of a square canvas, uncropped (DESIGN.md §4 box). */
+const CAMERA_DISTANCE = 4;
 const ORBIT_TURN_S = 120;
 const RESUME_AFTER_S = 4;
 const RAMP_S = 1.2;
@@ -29,7 +31,15 @@ type Props = {
   fires: Fire[];
   /** The hero's "Pause rotation" button (DESIGN.md §7): stops orbit, pulse and flicker. */
   paused?: boolean;
+  /**
+   * Largest-quake marker in canvas CSS pixels (y down), for the hero's DOM callout label; null
+   * when there is no largest quake. Called only when it moves ≥ 0.5 px or its visibility changes.
+   * Keep it stable (useCallback): it is read each frame, not a reason to re-render.
+   */
+  onLargestQuakeScreen?: (p: ScreenPoint | null) => void;
 };
+
+export type ScreenPoint = { x: number; y: number; visible: boolean };
 
 const REDUCED = "(prefers-reduced-motion: reduce)";
 const subscribeReduced = (cb: () => void) => {
@@ -40,7 +50,7 @@ const subscribeReduced = (cb: () => void) => {
 const getReduced = () => window.matchMedia(REDUCED).matches;
 
 /** Client-only (WebGL). Task 8 loads it with next/dynamic and ssr: false. */
-export function GlobeCanvas({ mode, quakes, fires, paused = false }: Props) {
+export function GlobeCanvas({ mode, quakes, fires, paused = false, onLargestQuakeScreen }: Props) {
   const reducedMotion = useSyncExternalStore(subscribeReduced, getReduced, () => false);
   const full = mode === "full";
   const animate = full && !paused && !reducedMotion;
@@ -67,6 +77,7 @@ export function GlobeCanvas({ mode, quakes, fires, paused = false }: Props) {
     const older = quakes.filter((q) => now - q.time >= PULSE_MAX_AGE_MS);
     const largest = largestQuake(quakes);
     return {
+      largest,
       recent: toQuakePoints(recent),
       older: toQuakePoints(older),
       fires: toFirePoints(capFires(fires, full ? MAX_FIRES : LITE_MAX_FIRES)),
@@ -101,6 +112,7 @@ export function GlobeCanvas({ mode, quakes, fires, paused = false }: Props) {
         <PointLayer points={layers.recent} radius={1.002} pulse={animate} />
         <PointLayer points={layers.marker} radius={1.002} />
         <Controls orbit={animate} />
+        {onLargestQuakeScreen && <MarkerTracker quake={layers.largest} onScreen={onLargestQuakeScreen} />}
       </Canvas>
     </div>
   );
@@ -151,6 +163,33 @@ function Controls({ orbit }: { orbit: boolean }) {
       }}
     />
   );
+}
+
+/** Reports the largest-quake marker's screen position after the controls move the camera. */
+function MarkerTracker({ quake, onScreen }: { quake: Quake | null; onScreen: (p: ScreenPoint | null) => void }) {
+  const size = useThree((s) => s.size);
+  const point = useMemo(
+    () => (quake ? new Vector3(...latLonToVector3(quake.lat, quake.lon, 1.002)) : null),
+    [quake],
+  );
+  const last = useRef<ScreenPoint | null>(null);
+
+  useEffect(() => {
+    last.current = null; // new marker or canvas size: report again on the next frame
+    if (!point) onScreen(null);
+  }, [point, onScreen, size]);
+
+  useFrame(({ camera }) => {
+    if (!point) return;
+    camera.updateMatrixWorld();
+    const p = markerScreen(point, camera, size.width, size.height);
+    const prev = last.current;
+    if (prev && prev.visible === p.visible && Math.abs(prev.x - p.x) < 0.5 && Math.abs(prev.y - p.y) < 0.5) return;
+    last.current = p;
+    onScreen(p);
+  });
+
+  return null;
 }
 
 /** ~2,000 seeded procedural stars, 0.5–1.5 px, opacity 0.25–0.7, no twinkle. No asset. */
