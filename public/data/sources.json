@@ -1,4 +1,14 @@
 {
+  "gfw-tree-cover-loss": {
+    "name": "Hansen/UMD/Google/USGS/NASA, via Global Forest Watch",
+    "dataset": "Annual tree cover loss, Indonesia, canopy density 30 % (GFW gadm__tcl__iso_change)",
+    "url": "https://data-api.globalforestwatch.org/dataset/gadm__tcl__iso_change/v20260407/download/csv?sql=SELECT%20iso%2C%20umd_tree_cover_loss__year%2C%20SUM(umd_tree_cover_loss__ha)%20AS%20umd_tree_cover_loss__ha%2C%20SUM(%22gfw_gross_emissions_co2e_all_gases__Mg%22)%20AS%20%22gfw_gross_emissions_co2e_all_gases__Mg%22%20FROM%20data%20WHERE%20iso%20%3D%20'IDN'%20AND%20umd_tree_cover_density_2000__threshold%20%3D%2030%20GROUP%20BY%20umd_tree_cover_loss__year%2C%20iso%20ORDER%20BY%20umd_tree_cover_loss__year%2C%20iso",
+    "version": "GFW gadm__tcl__iso_change v20260407; UMD tree cover loss v1.13 (2001–2025)",
+    "doi": "10.1126/science.1244693",
+    "licence": "CC BY 4.0",
+    "citation": "Hansen, M. C., P. V. Potapov, R. Moore, M. Hancher, S. A. Turubanova, A. Tyukavina, D. Thau, S. V. Stehman, S. J. Goetz, T. R. Loveland, A. Kommareddy, A. Egorov, L. Chini, C. O. Justice, and J. R. G. Townshend. 2013. “High-Resolution Global Maps of 21st-Century Forest Cover Change.” Science 342 (15 November): 850–53. doi: 10.1126/science.1244693.",
+    "fetchedAt": "2026-12-06"
+  },
   "noaa-co2": {
     "name": "NOAA Global Monitoring Laboratory",
     "dataset": "Monthly mean CO2 at Mauna Loa Observatory (co2_mm_mlo.txt)",

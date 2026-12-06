@@ -18,6 +18,10 @@ export type Credit = {
   doi?: string | null;
 };
 
+/** Shown with the forest credit and reused by the Story's forest chapter. */
+export const TREE_COVER_LOSS_CAVEAT =
+  "Tree cover loss is the removal or death of tree cover from any cause, including plantation harvest and fire; it does not always mean permanent forest removal.";
+
 // Licence wording paraphrases or quotes the linked official pages (read 2026-12-06).
 export const CREDITS: Credit[] = [
   {
@@ -84,6 +88,27 @@ export const CREDITS: Credit[] = [
     sources: [{ label: "NOAA GML: Mauna Loa CO₂ data", url: "https://gml.noaa.gov/ccgg/trends/data.html" }],
     fetchedAt: "2026-12-06",
     doi: null,
+  },
+  // Citation, licence and version copied from sources.json (GFW Data API metadata, 2026-12-06).
+  {
+    name: "Hansen/UMD/Google/USGS/NASA, via Global Forest Watch",
+    what: `Annual tree cover loss in Indonesia since 2001, at 30 % canopy density (year-2000 tree cover). ${TREE_COVER_LOSS_CAVEAT}`,
+    url: "https://www.globalforestwatch.org/dashboards/country/IDN/",
+    urlLabel: "Global Forest Watch: Indonesia dashboard",
+    licence: "CC BY 4.0",
+    creditLines: [
+      "Hansen, M. C., P. V. Potapov, R. Moore, M. Hancher, S. A. Turubanova, A. Tyukavina, D. Thau, S. V. Stehman, S. J. Goetz, T. R. Loveland, A. Kommareddy, A. Egorov, L. Chini, C. O. Justice, and J. R. G. Townshend. 2013. “High-Resolution Global Maps of 21st-Century Forest Cover Change.” Science 342 (15 November): 850–53. doi: 10.1126/science.1244693.",
+      "Version: GFW gadm__tcl__iso_change v20260407; UMD tree cover loss v1.13 (2001–2025)",
+    ],
+    sources: [
+      {
+        label: "Hansen/UMD Global Forest Change 2000–2025 (v1.13)",
+        url: "https://storage.googleapis.com/earthenginepartners-hansen/GFC-2025-v1.13/download.html",
+      },
+      { label: "CC BY 4.0", url: "https://creativecommons.org/licenses/by/4.0/" },
+    ],
+    fetchedAt: "2026-12-06",
+    doi: "10.1126/science.1244693",
   },
 ];
 

@@ -28,3 +28,16 @@ export type Co2Data = {
   siteChange: { from: number; to: number; note: string };
   latest: { t: number; ppm: number };
 };
+
+/**
+ * public/data/forest-indonesia.json. Annual tree cover loss in hectares (`years` and `lossHa` equal
+ * length, years contiguous) at one canopy-density threshold. `centroid` is a camera/marker anchor,
+ * not a boundary.
+ */
+export type ForestData = {
+  region: "Indonesia";
+  canopyThresholdPct: number;
+  years: number[];
+  lossHa: number[];
+  centroid: { lat: number; lon: number };
+};

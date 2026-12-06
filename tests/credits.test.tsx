@@ -7,8 +7,9 @@ vi.mock("../components/hero/useRenderMode", () => ({ useRenderMode: () => "stati
 
 import Home from "../app/page";
 import { Credits } from "../components/credits/Credits";
-import { CREDITS, formatSatellite, satelliteOf } from "../lib/credits";
+import { CREDITS, TREE_COVER_LOSS_CAVEAT, formatSatellite, satelliteOf } from "../lib/credits";
 import { PORTFOLIO_URL, REPO_URL, httpsUrlOrNull } from "../lib/site";
+import FOREST from "../public/data/forest-indonesia.json";
 import SOURCES from "../public/data/sources.json";
 
 const NOW = Date.UTC(2026, 11, 6, 12, 0);
@@ -44,7 +45,13 @@ afterEach(() => {
 
 describe("CREDITS", () => {
   test("the v1 sources, then the historical ones, by name only", () => {
-    expect(CREDITS.map((c) => c.name)).toEqual(["USGS", "NASA FIRMS", "NASA", "NOAA Global Monitoring Laboratory"]);
+    expect(CREDITS.map((c) => c.name)).toEqual([
+      "USGS",
+      "NASA FIRMS",
+      "NASA",
+      "NOAA Global Monitoring Laboratory",
+      "Hansen/UMD/Google/USGS/NASA, via Global Forest Watch",
+    ]);
   });
 
   test("NOAA CO2 credit: licence and credit line, fetchedAt equal to sources.json", () => {
@@ -54,6 +61,26 @@ describe("CREDITS", () => {
     expect(noaa?.fetchedAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(noaa?.fetchedAt).toBe(SOURCES["noaa-co2"].fetchedAt);
     expect(noaa?.doi).toBeNull();
+  });
+
+  test("GFW credit: 'tree cover loss', threshold from the data, citation, version, DOI, fetchedAt from sources.json", () => {
+    const gfw = CREDITS.find((c) => c.name === "Hansen/UMD/Google/USGS/NASA, via Global Forest Watch");
+    const src = SOURCES["gfw-tree-cover-loss"];
+    expect(gfw?.what).toMatch(/tree cover loss/);
+    expect(gfw?.what).toContain(`${FOREST.canopyThresholdPct} % canopy density`);
+    expect(gfw?.what).toContain(TREE_COVER_LOSS_CAVEAT);
+    expect(gfw?.licence).toBe("CC BY 4.0");
+    expect(gfw?.licence).toBe(src.licence);
+    expect(gfw?.creditLines).toEqual([src.citation, `Version: ${src.version}`]);
+    expect(gfw?.doi).toBe("10.1126/science.1244693");
+    expect(gfw?.doi).toBe(src.doi);
+    expect(gfw?.fetchedAt).toBe(src.fetchedAt);
+  });
+
+  test("TREE_COVER_LOSS_CAVEAT is the plan's sentence", () => {
+    expect(TREE_COVER_LOSS_CAVEAT).toBe(
+      "Tree cover loss is the removal or death of tree cover from any cause, including plantation harvest and fire; it does not always mean permanent forest removal.",
+    );
   });
 
   test("every entry has a non-empty https url and licence", () => {
@@ -117,6 +144,19 @@ describe("Credits section", () => {
     expect(within(noaa).queryByText(/^DOI:/)).toBeNull(); // doi null → no line
     const usgs = screen.getByRole("heading", { level: 3, name: "USGS" }).closest("li")!;
     expect(within(usgs).queryByText(/Data fetched/)).toBeNull();
+  });
+
+  test("the GFW credit renders with its fetch date, DOI link and the tree cover loss caveat", () => {
+    render(<Credits />);
+    const src = SOURCES["gfw-tree-cover-loss"];
+    const gfw = screen
+      .getByRole("heading", { level: 3, name: "Hansen/UMD/Google/USGS/NASA, via Global Forest Watch" })
+      .closest("li")!;
+    expect(within(gfw).getByText(`Data fetched: ${src.fetchedAt}`)).toBeTruthy();
+    expect(within(gfw).getByRole("link", { name: "10.1126/science.1244693" }).getAttribute("href")).toBe(
+      "https://doi.org/10.1126/science.1244693",
+    );
+    expect(gfw.textContent).toContain(TREE_COVER_LOSS_CAVEAT);
   });
 
   test("a DOI renders as a doi.org link", () => {
