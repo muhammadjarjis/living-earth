@@ -468,3 +468,115 @@ the content. Check for no layout shift (CLS 0 from this section), including the 
 | Orbit | damping 0.08 | same | damping off |
 | Quake pulse, fire flicker | as the hero (§7) | none | none |
 | Panel content | fade 200 ms | same | instant |
+
+## 13. Story (v2 Task 14, used by Tasks 15–21)
+
+Approved 2026-12-07: layout option A "Margin notes" (text left, sticky globe right, as the hero and
+Explore). No new fonts. New colours only for the temperature ramp below (data colours, never chrome).
+Section `id="story"`, `h2` `How we got here` (`id="story-title"`, same style as the Explore `h2`),
+intro under it: `Four records, measured for decades, show how the planet has changed.` (sans 400,
+1rem / 1.6, `--muted`, max 60ch). Order on the page: Hero, Story, Explore, Credits.
+
+### Chapters
+
+Text is real DOM, always present (also before data loads). `{…}` placeholders are filled from the
+data files only (never hard-coded numbers). Kicker: mono 500, 0.75rem, uppercase, tracking 0.14em,
+`--muted`. Title (`h3`): display 400, `clamp(1.75rem, 1.5vw + 1.25rem, 2.5rem)`, line height 1.05,
+`--foreground`. Paragraphs: sans 400, 1rem / 1.6, `--foreground`, max 34rem; numbers inside them in
+mono 500 (`tabular-nums`). Note lines: sans 400, 0.875rem / 1.5, `--muted`.
+
+| # | Kicker | Title | Paragraphs | Note |
+|---|---|---|---|---|
+| 1 `temperature` | `1 · Temperature` | `A warmer surface, decade by decade` | `Each cell is one decade's average surface temperature, compared with 1951–1980. The world averaged {firstMean} in the {firstDecade}; in the {lastDecade} it averaged {lastMean}.` | `Empty cells had too few measurements. They are left blank, not counted as normal.` |
+| 2 `ice` | `2 · Sea ice` | `The September ice has pulled back` | `Arctic sea ice is smallest every September. In {iceFirstYear} it covered {iceExtentFirst} million km²; in {iceLastYear}, {iceExtentLast} million km².` | `Outlines show the outer edge only; open water and islands inside it are not drawn.` |
+| 3 `co2` | `3 · Carbon dioxide` | `The air itself has changed` | `Carbon dioxide has been measured on Mauna Loa, Hawai‘i, since {co2FirstYear}: {ppmFirst} then, {ppmNow} in {ppmNowMonth}.` | `{siteNote}` (the source's own note on the Maunakea months, shortened to one sentence) |
+| 4 `forest` | `4 · Forests` | `Tree cover loss in Indonesia` | `From {lossFirstYear} to {lossLastYear}, Indonesia lost tree cover every year. The largest loss was in {lossPeakYear}: {lossPeak}.` | `{caveat}` (`TREE_COVER_LOSS_CAVEAT`) and `Canopy density ≥ {threshold} %. {datasetVersion}.` |
+
+Number formats: temperature `+0.9 °C` (sign always, one decimal); extents two decimals as in the
+CSV (`7.05`); ppm one decimal (`427.6 ppm`), `{ppmNowMonth}` = `October 2026`; loss `1.2 Mha`
+(`formatMha`). A chapter whose data failed shows its title, kicker and
+`This chapter's data could not be loaded.` (sans 400, 0.875rem, `--muted`) instead of paragraphs.
+
+### Camera poses
+
+Distance in Earth radii (1.6–4). Longitudes move over the shortest arc.
+
+| Pose | lat | lon | distance | Why |
+|---|---|---|---|---|
+| Intro (section top) | 20 | 0 | 4.0 | as the hero's framing |
+| 1 temperature | 30 | 15 | 3.4 | Europe, Africa and the Arctic in one view |
+| 2 ice | 78 | −40 | 2.6 | above Greenland, the whole September pack visible |
+| 3 co2 | 19.5 | −155.6 | 3.4 | Mauna Loa, where CO₂ is measured (no spatial claim) |
+| 4 forest | −2 | 118 | 2.4 | Indonesia |
+
+### Temperature layer
+
+Diverging blue → neutral → orange–red (colour-blind safe, no purple). Linear between stops, clamped
+at the ends. Cell opacity `min(0.8, 0.2 + 0.2 × |anomaly|)`; **no data = fully transparent** (the
+Earth shows through, never grey or neutral).
+
+| °C | −2 | −1 | 0 | +1 | +2 | +3 |
+|---|---|---|---|---|---|---|
+| hex | `#2C6BAC` | `#7AAFD8` | `#E9E4DA` | `#F4B36B` | `#E2703A` | `#B5332A` |
+
+Legend (in the text column, under the paragraphs): a 12 px bar with the six stops, ticks
+`−2 −1 0 +1 +2 +3 °C` (mono 400, 0.75rem, `--muted`), then a 12 × 12 px swatch with a 1 px
+`--muted` outline and no fill labelled `No data`. Decade label: centred under the globe, mono 500,
+1rem, `--foreground` (`1880s` … `2020s (to 2026)`), with `aria-live="off"` (the paragraph carries
+the numbers).
+
+### Sea-ice layer
+
+- Fill: `#F3EFE7` (`--foreground`) α 0.55, drawn just above the surface (radius 1.002).
+- Reference: the 1979 edge as a 1.5 px line, `#F3EFE7` α 0.9, always shown in this chapter.
+- Year label under the globe (same style as the decade label): `{year}` then, in sans 400 0.875rem
+  `--muted`, `September extent: {extent} million km²`.
+
+### CO₂ chart (in the text column)
+
+SVG, width 100 % of the column, height 220 px (180 px < 768 px), `role="img"` with an `aria-label`
+giving the first and latest values. No chart library. x axis: years, ticks every 10 years
+(`1960 … 2020`), mono 400 0.75rem `--muted`; y axis: ppm, 4 ticks, same style; axis lines 1 px
+`--muted` α 0.4; no gridlines. Monthly `ppm`: 1 px `--muted`; `trend`: 2 px `--foreground`. Maunakea
+months: a band `--muted` α 0.15 over Dec 2022–Jul 2023 with the label `Maunakea` (0.75rem, `--muted`).
+Latest point: 4 px dot `--foreground` with `{ppmNow}` beside it.
+
+### Tree cover loss chart and marker
+
+Bar chart in the text column, one bar per year, height 200 px, bars `--foreground` α 0.85, gap 2 px;
+the peak year's bar at α 1 with its value above it (mono 400, 0.75rem). Same axis style as the CO₂
+chart (year ticks every 5 years). A visually hidden table (`Year`, `Tree cover loss (ha)`) follows it.
+Globe marker: a ring at the centroid, radius 6° of arc, 2 px `--foreground`, no fill and **no
+boundary**; label `Indonesia` beside it (mono 500, 0.8125rem, `--foreground`, on `--scrim` pill).
+Not amber: tree cover loss is not fire.
+
+### Sticky stage layout
+
+**Desktop ≥ 1024 px:** grid `minmax(0, 34rem) minmax(0, 1fr)`, column gap `clamp(24px, 4vw, 64px)`,
+section padding as Explore. Right column: the stage, `position: sticky; top: 0; height: 100svh`,
+globe box square `min(80svh, 100%)`, centred; the decade/year label 16 px under the box. Left
+column: the four chapter `<article>`s, each `min-height: 160svh`, text block vertically placed at
+the article's top + 30svh (so it arrives as the camera settles).
+
+**Mobile and tablet < 1024 px:** the stage is sticky at the top, `height: 45svh` (globe box
+`min(45svh, 100vw)`), on `--background`; articles scroll under it on `--background` with
+`min-height: 140svh`; text never overlaps the globe.
+
+Section height is reserved from the server render: `4 × chapter min-height + heading block`
+(`--story-min-h` in `app/globals.css`, measured like `--explore-min-h`, §12).
+
+### Motion
+
+Progress `p` = chapter index + position inside it (0..4). Inside each chapter the camera rests; in
+its last **25 %** it moves to the next pose with smoothstep (`--ease-in-out` feel). Temperature
+decades and ice years advance with the chapter's own progress (0..1).
+
+| | Full / lite | Reduced motion | No WebGL / static |
+|---|---|---|---|
+| Camera | scrubbed by scroll | jump cut to the active chapter's pose (no easing) | no globe |
+| Temperature decades | scrubbed, two decades blended | last decade only, static | text + legend |
+| Ice | outline morphs between years | latest year + 1979 line, static | text |
+| CO₂ line | draws up to the scroll position | fully drawn | chart, fully drawn |
+| Forest bars | appear up to the scroll position | all shown | chart, all shown |
+
+The canvas is `aria-hidden="true"`; every number in the visuals is also in the chapter text.
