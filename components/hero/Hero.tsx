@@ -8,6 +8,7 @@ import { liveIndicator, type LiveState } from "../../lib/live-state";
 import type { Fire, Quake } from "../../lib/types";
 import type { ScreenPoint } from "../globe/GlobeCanvas";
 import { placeCallout } from "../globe/callout-placement";
+import { useNearViewport } from "../lazy/useNearViewport";
 import { useLiveData } from "../live/LiveDataProvider";
 import { afterFirstPaint } from "./after-first-paint";
 import { StaticEarth } from "./StaticEarth";
@@ -130,6 +131,9 @@ export function Hero() {
   // Desktop callout label: placed by writing to the DOM, not React state (it moves every frame).
   // Flipped left / clamped so the hero (overflow hidden) never cuts it off.
   const sectionRef = useRef<HTMLElement>(null);
+  // Off screen the globe stops (no orbit, pulse or flicker, frameloop on demand). The user's Pause
+  // button keeps its own state; without IntersectionObserver the hero counts as on screen.
+  const heroInView = useNearViewport(sectionRef, { margin: "0px", keep: false });
   const globeBoxRef = useRef<HTMLDivElement>(null);
   const labelRef = useRef<HTMLDivElement>(null);
   const labelBoxRef = useRef<HTMLSpanElement>(null);
@@ -188,7 +192,7 @@ export function Hero() {
             mode={mode}
             quakes={quakeItems}
             fires={fireItems}
-            paused={paused}
+            paused={paused || !heroInView}
             onLargestQuakeScreen={onLargestQuakeScreen}
             onReady={onGlobeReady}
             onError={onGlobeError}

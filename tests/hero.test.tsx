@@ -427,6 +427,57 @@ describe("Hero: zoom hint (wheel zoom needs Ctrl/⌘)", () => {
   });
 });
 
+describe("Hero: the globe pauses while the hero is off screen", () => {
+  let fire: ((isIntersecting: boolean) => void) | null = null;
+  let rootMargin: string | undefined;
+
+  beforeEach(() => {
+    fire = null;
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(cb: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+          rootMargin = options?.rootMargin;
+          fire = (isIntersecting) =>
+            act(() => cb([{ isIntersecting } as IntersectionObserverEntry], this as unknown as IntersectionObserver));
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+  });
+
+  test("off screen → paused even without the user; back on screen → running again", () => {
+    renderHero();
+    expect(rootMargin).toBe("0px");
+    fire!(true);
+    expect(mocks.globe?.paused).toBe(false);
+    fire!(false);
+    expect(mocks.globe?.paused).toBe(true);
+    fire!(true);
+    expect(mocks.globe?.paused).toBe(false);
+  });
+
+  test("scrolling never changes the user's Pause button", () => {
+    renderHero();
+    fire!(true);
+    const button = screen.getByRole("button", { name: "Pause rotation" });
+    fireEvent.click(button);
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+
+    fire!(false);
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    fire!(true);
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    expect(mocks.globe?.paused).toBe(true); // the user's pause still holds on screen
+
+    fireEvent.click(button);
+    fire!(false);
+    expect(button.getAttribute("aria-pressed")).toBe("false");
+    expect(mocks.globe?.paused).toBe(true);
+  });
+});
+
 describe("Hero: page structure and accessibility", () => {
   test("page has a main landmark and the h1", () => {
     render(<Home />);
