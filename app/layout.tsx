@@ -3,6 +3,8 @@ import localFont from "next/font/local";
 import "./globals.css";
 
 // OFL fonts committed in app/fonts (licence next to each file), so builds need no network.
+// CLS: the headline font swaps (its box is fixed: two lines × line-height); body and mono text use
+// "optional" — preloaded, used if in time (~100 ms), else the fallback stays, so no late re-layout.
 const instrumentSerif = localFont({
   src: "./fonts/instrument-serif/InstrumentSerif-Regular-latin.woff2",
   weight: "400",
@@ -18,7 +20,7 @@ const hankenGrotesk = localFont({
   weight: "100 900",
   style: "normal",
   variable: "--font-hanken-grotesk",
-  display: "swap",
+  display: "optional",
   fallback: ["system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],
   adjustFontFallback: "Arial",
 });
@@ -28,9 +30,10 @@ const jetbrainsMono = localFont({
   weight: "100 800",
   style: "normal",
   variable: "--font-jetbrains-mono",
-  display: "swap",
+  display: "optional",
+  // A monospace fallback has nearly the same advance (~0.6 em); Arial metrics would not.
   fallback: ["ui-monospace", "SF Mono", "Menlo", "Consolas", "monospace"],
-  adjustFontFallback: "Arial",
+  adjustFontFallback: false,
 });
 
 const title = "Living Earth — Earth, right now.";
