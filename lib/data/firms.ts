@@ -1,4 +1,5 @@
 import type { Fire } from "../types";
+import { createCooldown } from "./cooldown";
 
 export const MAX_FIRES = 4000;
 
@@ -8,6 +9,13 @@ export const MAX_FIRES = 4000;
  */
 export const FIRMS_SOURCES = ["VIIRS_NOAA20_NRT", "VIIRS_NOAA21_NRT", "VIIRS_SNPP_NRT"] as const;
 export type FirmsSource = (typeof FIRMS_SOURCES)[number];
+
+/**
+ * After every source failed, /api/fires answers 502 without calling FIRMS for 60 s (instead of up
+ * to 3 fetches and 15 s per request). Module state, so per server instance: another instance (or a
+ * cold start) still tries once; the 502's 60 s CDN cache covers the rest.
+ */
+export const firesFailureCooldown = createCooldown(60_000);
 
 const CONFIDENCE: Record<string, Fire["confidence"]> = { l: "low", n: "nominal", h: "high" };
 

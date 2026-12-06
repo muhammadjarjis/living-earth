@@ -1,6 +1,13 @@
 import { unstable_cache } from "next/cache";
-import { FIRMS_SOURCES, MAX_FIRES, capFires, isFirmsCsv, parseFirmsCsv } from "../../../lib/data/firms";
-import { CACHE_OK, DATA_REVALIDATE_S, NO_STORE } from "../../../lib/data/http";
+import {
+  FIRMS_SOURCES,
+  MAX_FIRES,
+  capFires,
+  firesFailureCooldown,
+  isFirmsCsv,
+  parseFirmsCsv,
+} from "../../../lib/data/firms";
+import { CACHE_OK, DATA_REVALIDATE_S, FIRES_FAILURE_CACHE, NO_STORE } from "../../../lib/data/http";
 import type { FiresResponse } from "../../../lib/types";
 
 // Rendered per request, so the build never calls FIRMS. The 10-min cache is unstable_cache below;
@@ -66,11 +73,21 @@ export async function GET() {
     return Response.json({ error: "fires_unconfigured" }, { status: 503, headers: { "Cache-Control": NO_STORE } });
   }
 
+  // Negative cache: a total failure < 60 s ago → answer at once, no FIRMS request.
+  if (firesFailureCooldown.active()) return unavailable();
+
   try {
-    return Response.json(await getFires(), { headers: { "Cache-Control": CACHE_OK } });
+    const body = await getFires();
+    firesFailureCooldown.reset();
+    return Response.json(body, { headers: { "Cache-Control": CACHE_OK } });
   } catch {
     // Generic message only: the upstream URL and raw errors can contain the key.
     console.error("fires upstream failed");
-    return Response.json({ error: "fires_unavailable" }, { status: 502, headers: { "Cache-Control": NO_STORE } });
+    firesFailureCooldown.trip();
+    return unavailable();
   }
+}
+
+function unavailable() {
+  return Response.json({ error: "fires_unavailable" }, { status: 502, headers: { "Cache-Control": FIRES_FAILURE_CACHE } });
 }

@@ -15,10 +15,10 @@ vi.mock("next/cache", () => ({
 }));
 
 import * as route from "../app/api/fires/route";
-import { CACHE_OK, NO_STORE } from "../lib/data/http";
+import { CACHE_OK, FIRES_FAILURE_CACHE, NO_STORE } from "../lib/data/http";
 
 const { GET, maxDuration } = route;
-import { FIRMS_SOURCES } from "../lib/data/firms";
+import { FIRMS_SOURCES, firesFailureCooldown } from "../lib/data/firms";
 
 const csv = readFileSync(join(process.cwd(), "tests/fixtures/firms-viirs.csv"), "utf8");
 const FAKE_KEY = "SECRET123";
@@ -28,6 +28,8 @@ const urlFor = (source: string) =>
 const sourceOf = (url: string) => url.split("/")[7];
 
 afterEach(() => {
+  firesFailureCooldown.reset();
+  vi.useRealTimers();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -322,5 +324,94 @@ describe("GET /api/fires — falls back across VIIRS sources", () => {
     expect(body.items).toHaveLength(4000);
     expect(body.items[0].frp).toBe(4004);
     expect(body.satellite).toBe("VIIRS_NOAA21_NRT");
+  });
+});
+
+describe("GET /api/fires — 60 s negative cache after a total failure", () => {
+  const empty = () => Promise.resolve(new Response(HEADER_ONLY));
+  const ok = () => Promise.resolve(new Response(csv));
+
+  function setup() {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.UTC(2026, 11, 6, 12, 0));
+    vi.stubEnv("FIRMS_MAP_KEY", FAKE_KEY);
+    return spyLogs();
+  }
+
+  test("all sources fail → 502 with a 60 s CDN cache; within 60 s no fetch at all", async () => {
+    const spies = setup();
+    const fetchMock = vi.fn().mockImplementation(empty);
+    vi.stubGlobal("fetch", fetchMock);
+
+    const first = await GET();
+    expect(first.status).toBe(502);
+    expect(first.headers.get("Cache-Control")).toBe(FIRES_FAILURE_CACHE);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+
+    vi.setSystemTime(Date.now() + 59_000);
+    const second = await GET();
+    expect(second.status).toBe(502);
+    expect(await second.json()).toEqual({ error: "fires_unavailable" });
+    expect(second.headers.get("Cache-Control")).toBe(FIRES_FAILURE_CACHE);
+    expect(fetchMock).toHaveBeenCalledTimes(3); // no new FIRMS request
+    expectKeyNotLogged(spies);
+  });
+
+  test("after 60 s it tries FIRMS again, and a success clears the cooldown", async () => {
+    setup();
+    const fetchMock = vi.fn().mockImplementation(empty);
+    vi.stubGlobal("fetch", fetchMock);
+    await GET();
+
+    vi.setSystemTime(Date.now() + 60_000);
+    fetchMock.mockImplementation(ok);
+    const res = await GET();
+    expect(res.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+
+    // Cleared: a new failure right after is fetched for real, not short-circuited.
+    fetchMock.mockImplementation(empty);
+    await GET();
+    expect(fetchMock).toHaveBeenCalledTimes(7);
+  });
+
+  test("a success still in flight when another request failed clears the cooldown", async () => {
+    setup();
+    let releaseA: (r: Response) => void = () => {};
+    const fetchMock = vi
+      .fn()
+      .mockImplementationOnce(() => new Promise<Response>((resolve) => (releaseA = resolve)))
+      .mockImplementation(empty);
+    vi.stubGlobal("fetch", fetchMock);
+
+    const a = GET(); // request A: waits on NOAA-20
+    expect((await GET()).status).toBe(502); // request B: all three empty → cooldown starts
+    releaseA(new Response(csv));
+    expect((await a).status).toBe(200); // A succeeds → cooldown cleared
+
+    fetchMock.mockImplementation(ok);
+    const calls = fetchMock.mock.calls.length;
+    expect((await GET()).status).toBe(200);
+    expect(fetchMock.mock.calls.length).toBe(calls + 1); // fetched, not short-circuited
+  });
+
+  test("the missing-key 503 is never negative-cached and does not start a cooldown", async () => {
+    setup();
+    vi.stubEnv("FIRMS_MAP_KEY", undefined);
+    const res = await GET();
+    expect(res.status).toBe(503);
+    expect(res.headers.get("Cache-Control")).toBe(NO_STORE);
+
+    vi.stubEnv("FIRMS_MAP_KEY", FAKE_KEY);
+    const fetchMock = vi.fn().mockImplementation(ok);
+    vi.stubGlobal("fetch", fetchMock);
+    expect((await GET()).status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  test("the cached function still throws during a total failure (nothing poisoned in the cache)", async () => {
+    setup();
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(empty));
+    await expect(cacheCalls[0].fn()).rejects.toThrow("fires_unavailable");
   });
 });
