@@ -104,9 +104,10 @@ export function Hero() {
   const fn = fires.data?.items.length;
   const hasCount = settled && (qn !== undefined || fn !== undefined);
   const k = useCountUp(hasCount, !reducedMotion);
-  const counter = hasCount
-    ? counterText(qn === undefined ? qn : Math.round(qn * k), fn === undefined ? fn : Math.round(fn * k))
-    : null;
+  // During the count-up a layer that has data never reads 0 (that would look like a real "0 fires");
+  // a true count of 0 stays 0.
+  const scaled = (n: number | undefined) => (n === undefined || n === 0 ? n : Math.max(1, Math.round(n * k)));
+  const counter = hasCount ? counterText(scaled(qn), scaled(fn)) : null;
   const counting = hasCount && k < 1;
 
   const indicator = liveIndicator(quakes, fires, now);
@@ -242,22 +243,29 @@ export function Hero() {
                 right now.
               </h1>
 
+              {/* Desktop: room for the counter and the age line is reserved from the start, so the
+                  vertically centred column (and the headline) does not move when data arrives. */}
               <div
-                data-testid="counter-region"
-                aria-live="polite"
-                aria-busy={counting}
-                className="mt-6 text-sm leading-[1.5] text-muted"
+                data-testid="status-block"
+                className="lg:min-h-[calc(1.5rem+clamp(1rem,0.6vw+0.8rem,1.25rem)*1.4+1.3125rem)]"
               >
-                {counter && (
-                  <p className="font-mono text-[clamp(1rem,0.6vw+0.8rem,1.25rem)] leading-[1.4] font-medium text-foreground tabular-nums">
-                    {counter}
-                  </p>
-                )}
-                {!settled && <p>Loading live data…</p>}
-                {quakes.status === "unavailable" && <p>Live quake data unavailable</p>}
-                {fires.status === "unavailable" && <p>Live fire data unavailable</p>}
+                <div
+                  data-testid="counter-region"
+                  aria-live="polite"
+                  aria-busy={counting}
+                  className="mt-6 text-sm leading-[1.5] text-muted"
+                >
+                  {counter && (
+                    <p className="font-mono text-[clamp(1rem,0.6vw+0.8rem,1.25rem)] leading-[1.4] font-medium text-foreground tabular-nums">
+                      {counter}
+                    </p>
+                  )}
+                  {!settled && <p>Loading live data…</p>}
+                  {quakes.status === "unavailable" && <p>Live quake data unavailable</p>}
+                  {fires.status === "unavailable" && <p>Live fire data unavailable</p>}
+                </div>
+                {age && <p className="text-sm leading-[1.5] text-muted">{age}</p>}
               </div>
-              {age && <p className="text-sm leading-[1.5] text-muted">{age}</p>}
 
               {callout && (
                 <>

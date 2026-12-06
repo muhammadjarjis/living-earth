@@ -170,6 +170,25 @@ describe("Hero: counter and status (DESIGN.md §8)", () => {
     await vi.waitFor(() => expect(region.getAttribute("aria-busy")).toBe("false"), { timeout: 3000 });
     expect(screen.getByText("3 fires · 2 quakes in the last 24h")).toBeTruthy();
   });
+
+  test("count-up never shows a false 0 for a layer that has data", () => {
+    mockReducedMotion(false);
+    renderHero(); // first frame, before any animation frame ran
+    expect(screen.getByTestId("counter-region").textContent).not.toMatch(/\b0 (fires|quakes)\b/);
+  });
+
+  test("a real count of 0 is still shown as 0", () => {
+    mocks.fires = layer([], "ok", 5);
+    renderHero();
+    expect(screen.getByText("0 fires · 2 quakes in the last 24h")).toBeTruthy();
+  });
+
+  test("desktop: the status block reserves its height, so the centred headline does not move", () => {
+    mocks.quakes = { data: null, status: "loading" };
+    mocks.fires = { data: null, status: "loading" };
+    renderHero();
+    expect(screen.getByTestId("status-block").className).toMatch(/lg:min-h-\[/);
+  });
 });
 
 describe("Hero: render modes", () => {

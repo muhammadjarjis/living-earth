@@ -86,7 +86,13 @@ describe("placeCallout (label at +48, −32 from the marker; flip and clamp)", (
   });
 
   test("no three.js import: the hero (initial bundle) uses it, three must stay in the lazy globe", () => {
-    expect(readFileSync("components/globe/callout-placement.ts", "utf8")).not.toMatch(/from "three"/);
+    const source = readFileSync("components/globe/callout-placement.ts", "utf8");
+    // from "three" · import "three" · import("three") · require("three"), and three/... subpaths.
+    const THREE = /(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)["']three(?:\/[^"']*)?["']/;
+    expect(source).not.toMatch(THREE);
+    for (const bad of ['import "three";', "import('three')", 'require("three")', 'import { X } from "three/src/x"'])
+      expect(bad, bad).toMatch(THREE);
+    expect('import { x } from "three-stdlib-free"').not.toMatch(THREE);
   });
 
   test("bounds unknown (not laid out yet) → the default offset", () => {
