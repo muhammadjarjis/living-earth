@@ -171,6 +171,19 @@ describe("Hero: counter and status (DESIGN.md §8)", () => {
     expect(screen.getByText("3 fires · 2 quakes in the last 24h")).toBeTruthy();
   });
 
+  test("during the count-up an invisible copy of the final text holds its size (no re-wrap, CLS)", async () => {
+    mocks.fires = layer(Array(4000).fill(fire), "ok", 5);
+    mockReducedMotion(false);
+    renderHero();
+    const ghost = screen.getByTestId("counter-final");
+    expect(ghost.textContent).toBe("4,000 fires · 2 quakes in the last 24h");
+    expect(ghost.className).toMatch(/\binvisible\b/);
+    expect(ghost.getAttribute("aria-hidden")).toBe("true");
+    const region = screen.getByTestId("counter-region");
+    await vi.waitFor(() => expect(region.getAttribute("aria-busy")).toBe("false"), { timeout: 3000 });
+    expect(screen.queryByTestId("counter-final")).toBeNull();
+  });
+
   test("count-up never shows a false 0 for a layer that has data", () => {
     mockReducedMotion(false);
     renderHero(); // first frame, before any animation frame ran
@@ -183,11 +196,26 @@ describe("Hero: counter and status (DESIGN.md §8)", () => {
     expect(screen.getByText("0 fires · 2 quakes in the last 24h")).toBeTruthy();
   });
 
-  test("desktop: the status block reserves its height, so the centred headline does not move", () => {
+  test("the status block reserves its height at every width (CLS): 2 counter lines on phones, 1 from sm", () => {
     mocks.quakes = { data: null, status: "loading" };
     mocks.fires = { data: null, status: "loading" };
     renderHero();
-    expect(screen.getByTestId("status-block").className).toMatch(/lg:min-h-\[/);
+    const cls = screen.getByTestId("status-block").className.split(/\s+/);
+    // Phones: the counter wraps to two lines (~40 mono characters), so reserve both.
+    expect(cls).toContain("min-h-[calc(1.5rem+clamp(1rem,0.6vw+0.8rem,1.25rem)*2.8+1.3125rem)]");
+    expect(cls).toContain("sm:min-h-[calc(1.5rem+clamp(1rem,0.6vw+0.8rem,1.25rem)*1.4+1.3125rem)]");
+  });
+
+  test("the mobile callout's two lines are reserved from the server render (CLS)", () => {
+    mocks.mode = null;
+    mocks.quakes = { data: null, status: "loading" };
+    mocks.fires = { data: null, status: "loading" };
+    const html = renderToString(<LiveDataProvider><Hero /></LiveDataProvider>);
+    // mt-3 + 2 lines of 0.8125rem × 1.45; desktop with a globe shows the label on the globe instead.
+    expect(html).toMatch(/data-testid="callout-slot" class="[^"]*\bmin-h-\[calc\(0\.75rem\+0\.8125rem\*2\.9\)\]/);
+    expect(html).toMatch(/data-testid="callout-slot" class="[^"]*\blg:min-h-0\b/);
+    // The Pause button's 44 px are held too, so the live pill does not grow when it appears.
+    expect(html).toMatch(/data-testid="pause-slot"[^>]*class="size-11"/);
   });
 });
 

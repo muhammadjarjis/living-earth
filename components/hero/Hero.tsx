@@ -209,7 +209,9 @@ export function Hero() {
           <header className="hero-pad flex min-h-16 items-center justify-between gap-4 pt-2">
             <p className="font-mono text-xs leading-none font-medium tracking-[0.14em] uppercase">Living Earth</p>
             {/* On the scrim: a globe zoomed in under the header cannot lower the contrast. */}
-            <div className={`flex min-h-11 items-center gap-1 rounded-full bg-scrim pl-4 ${mode === "full" ? "" : "pr-4"}`}>
+            <div
+              className={`flex min-h-11 items-center gap-1 rounded-full bg-scrim pl-4 ${mode === "full" || mode === null ? "" : "pr-4"}`}
+            >
               <span
                 data-testid="live-indicator"
                 className={`font-mono text-xs leading-none font-medium tracking-[0.14em] uppercase ${indicator.live ? "text-foreground" : "text-muted"}`}
@@ -232,6 +234,9 @@ export function Hero() {
                   </svg>
                 </button>
               )}
+              {/* Until the mode is known: the Pause button's room (most devices get full), so the
+                  pill does not grow when it appears (CLS). */}
+              {mode === null && <span data-testid="pause-slot" aria-hidden="true" className="size-11" />}
             </div>
           </header>
 
@@ -243,11 +248,12 @@ export function Hero() {
                 right now.
               </h1>
 
-              {/* Desktop: room for the counter and the age line is reserved from the start, so the
-                  vertically centred column (and the headline) does not move when data arrives. */}
+              {/* Room for the counter and the age line is reserved from the server render, so nothing
+                  moves when data arrives (CLS; on desktop the headline is centred with it). Phones:
+                  the counter wraps to two lines. */}
               <div
                 data-testid="status-block"
-                className="lg:min-h-[calc(1.5rem+clamp(1rem,0.6vw+0.8rem,1.25rem)*1.4+1.3125rem)]"
+                className="min-h-[calc(1.5rem+clamp(1rem,0.6vw+0.8rem,1.25rem)*2.8+1.3125rem)] sm:min-h-[calc(1.5rem+clamp(1rem,0.6vw+0.8rem,1.25rem)*1.4+1.3125rem)]"
               >
                 <div
                   data-testid="counter-region"
@@ -257,7 +263,18 @@ export function Hero() {
                 >
                   {counter && (
                     <p className="font-mono text-[clamp(1rem,0.6vw+0.8rem,1.25rem)] leading-[1.4] font-medium text-foreground tabular-nums">
-                      {counter}
+                      {counting ? (
+                        // The final text, invisible, sizes the cell: the growing numbers never
+                        // re-wrap the line and push the age line down (CLS).
+                        <span className="grid">
+                          <span data-testid="counter-final" aria-hidden="true" className="invisible [grid-area:1/1]">
+                            {counterText(qn, fn)}
+                          </span>
+                          <span className="[grid-area:1/1]">{counter}</span>
+                        </span>
+                      ) : (
+                        counter
+                      )}
                     </p>
                   )}
                   {!settled && <p>Loading live data…</p>}
@@ -267,20 +284,24 @@ export function Hero() {
                 {age && <p className="text-sm leading-[1.5] text-muted">{age}</p>}
               </div>
 
-              {callout && (
-                <>
-                  <p className="sr-only">{callout.spoken}</p>
-                  <div
-                    aria-hidden="true"
-                    className={`mt-3 font-mono text-[0.8125rem] leading-[1.45] ${globe ? "lg:hidden" : ""}`}
-                  >
-                    <p>
-                      <span className="text-muted">Largest:</span> <span>{callout.line1}</span>
-                    </p>
-                    <p className="text-muted">{callout.place}</p>
-                  </div>
-                </>
-              )}
+              {/* Its two lines are reserved before the data arrives (CLS); desktop with a globe
+                  puts the label on the globe instead. */}
+              <div data-testid="callout-slot" className="min-h-[calc(0.75rem+0.8125rem*2.9)] lg:min-h-0">
+                {callout && (
+                  <>
+                    <p className="sr-only">{callout.spoken}</p>
+                    <div
+                      aria-hidden="true"
+                      className={`mt-3 font-mono text-[0.8125rem] leading-[1.45] ${globe ? "lg:hidden" : ""}`}
+                    >
+                      <p>
+                        <span className="text-muted">Largest:</span> <span>{callout.line1}</span>
+                      </p>
+                      <p className="text-muted">{callout.place}</p>
+                    </div>
+                  </>
+                )}
+              </div>
             </div>
           </div>
         </div>

@@ -20,6 +20,7 @@ const hankenGrotesk = localFont({
   variable: "--font-hanken-grotesk",
   display: "swap",
   fallback: ["system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],
+  adjustFontFallback: "Arial",
 });
 
 const jetbrainsMono = localFont({
@@ -29,6 +30,7 @@ const jetbrainsMono = localFont({
   variable: "--font-jetbrains-mono",
   display: "swap",
   fallback: ["ui-monospace", "SF Mono", "Menlo", "Consolas", "monospace"],
+  adjustFontFallback: "Arial",
 });
 
 const title = "Living Earth — Earth, right now.";
