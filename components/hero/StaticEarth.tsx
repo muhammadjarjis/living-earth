@@ -11,6 +11,8 @@ export function StaticEarth() {
       src={FALLBACK_IMAGE}
       alt="Earth from space"
       fill
+      loading="eager"
+      fetchPriority="high"
       sizes="(min-width: 1024px) 71vw, (min-width: 768px) 110vw, 146vw"
       className="object-contain"
     />

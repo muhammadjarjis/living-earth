@@ -168,7 +168,10 @@ describe("Hero: render modes", () => {
   test("static → StaticEarth image, no GlobeCanvas, same text", () => {
     mocks.mode = "static";
     render(<Hero />);
-    expect(screen.getByAltText("Earth from space")).toBeTruthy();
+    const img = screen.getByAltText("Earth from space");
+    // The likely LCP element in static mode: fetched at once, high priority.
+    expect(img.getAttribute("loading")).toBe("eager");
+    expect(img.getAttribute("fetchpriority")).toBe("high");
     expect(screen.queryByTestId("globe")).toBeNull();
     expect(screen.getByText("3 fires · 2 quakes in the last 24h")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Pause rotation" })).toBeNull();
@@ -238,10 +241,60 @@ describe("Hero: largest-quake callout (DESIGN.md §6)", () => {
     const label = screen.getByTestId("callout-label");
     expect(label.style.opacity).toBe("0");
     act(() => mocks.globe?.onLargestQuakeScreen?.({ x: 120, y: 80, visible: true }));
-    expect(label.style.transform).toBe("translate(120px, 80px)");
+    // jsdom has no layout: no bounds, so the default (+48, −32) offset.
+    expect(screen.getByTestId("callout-box").style.transform).toBe("translate(168px, 48px)");
+    expect(screen.getByTestId("callout-leader").style.transform).toBe("translate(120px, 80px) rotate(-33.69deg)");
     expect(label.style.opacity).toBe("1");
     act(() => mocks.globe?.onLargestQuakeScreen?.({ x: 120, y: 80, visible: false }));
     expect(label.style.opacity).toBe("0");
+  });
+
+  test("desktop label flips left near the hero's right edge (laid out like 1440 × 900)", () => {
+    const rects: Record<string, Partial<DOMRect>> = {
+      section: { left: 0, top: 0, right: 1440, bottom: 900, width: 1440, height: 900 },
+      box: { left: 494, top: 41, right: 1349, bottom: 896, width: 855, height: 855 },
+    };
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const r = rects[this.dataset.rect ?? ""] ?? {};
+      return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0, x: 0, y: 0, ...r } as DOMRect;
+    });
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(300);
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(44);
+    render(<Hero />);
+    // Marker at x 800 in the box = 1294 px on screen; 1294 + 48 + 300 > 1440 − 8 → flip.
+    act(() => mocks.globe?.onLargestQuakeScreen?.({ x: 800, y: 300, visible: true }));
+    expect(screen.getByTestId("callout-box").style.transform).toBe("translate(452px, 246px)");
+    vi.restoreAllMocks();
+  });
+});
+
+describe("Hero: the globe gets pointer input (drag, zoom)", () => {
+  // jsdom has no hit-testing, so this checks the structure: the text layer over the globe is
+  // pointer-events-none, and only controls or content-width text blocks opt back in.
+  test("only buttons, links and content-width blocks take pointer events", () => {
+    const { container } = render(<Hero />);
+    const overlay = screen.getByTestId("hero-overlay");
+    expect(overlay.className).toContain("pointer-events-none");
+    const auto = [...container.querySelectorAll<HTMLElement>('[class*="pointer-events-auto"]')];
+    expect(auto.length).toBeGreaterThan(0);
+    for (const el of auto) {
+      const ok = el.tagName === "A" || el.tagName === "BUTTON" || el.classList.contains("w-fit");
+      expect(ok, `${el.tagName}.${el.className}`).toBe(true);
+    }
+    expect(screen.getByRole("button", { name: "Pause rotation" }).className).toContain("pointer-events-auto");
+    for (const link of screen.getAllByRole("link")) expect(link.className).toContain("pointer-events-auto");
+  });
+
+  test("scrims and the callout label never catch pointer events", () => {
+    const { container } = render(<Hero />);
+    for (const el of container.querySelectorAll<HTMLElement>('[class*="hero-scrim"], [data-testid="callout-label"]')) {
+      expect(el.className).toContain("pointer-events-none");
+    }
+  });
+
+  test("header status sits on the scrim pill, so the globe zoomed under it cannot hurt contrast", () => {
+    render(<Hero />);
+    expect(screen.getByTestId("live-indicator").parentElement?.className).toContain("bg-scrim");
   });
 });
 

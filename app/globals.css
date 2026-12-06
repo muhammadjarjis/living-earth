@@ -99,10 +99,11 @@ body {
   outline-offset: 2px;
 }
 
-/* Headline intro: rises 12 px and fades in (800 ms, from 600 ms). None with reduced motion. */
+/* Headline intro: rises 12 px and fades in (600 ms, from 100 ms; short so LCP is not held back).
+   None with reduced motion. */
 @media (prefers-reduced-motion: no-preference) {
   .hero-rise {
-    animation: hero-rise 800ms var(--ease-out) 600ms both;
+    animation: hero-rise 600ms var(--ease-out) 100ms both;
   }
 }
 @keyframes hero-rise {

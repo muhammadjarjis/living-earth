@@ -7,6 +7,7 @@ import { largestQuake } from "../../lib/largest-quake";
 import { liveIndicator, type LiveState } from "../../lib/live-state";
 import type { Fire, Quake } from "../../lib/types";
 import type { ScreenPoint } from "../globe/GlobeCanvas";
+import { placeCallout } from "../globe/callout-placement";
 import { StaticEarth } from "./StaticEarth";
 import { useLive } from "./useLive";
 import { useRenderMode } from "./useRenderMode";
@@ -15,6 +16,8 @@ import { useRenderMode } from "./useRenderMode";
 const GlobeCanvas = dynamic(() => import("../globe/GlobeCanvas").then((m) => m.GlobeCanvas), { ssr: false });
 
 const COUNT_UP_MS = 800;
+/** The callout label keeps this far from the hero's edges (the hero clips its overflow). */
+const LABEL_EDGE_PX = 8;
 
 const REDUCED = "(prefers-reduced-motion: reduce)";
 const subscribeReduced = (cb: () => void) => {
@@ -117,19 +120,46 @@ export function Hero() {
   };
 
   // Desktop callout label: placed by writing to the DOM, not React state (it moves every frame).
+  // Flipped left / clamped so the hero (overflow hidden) never cuts it off.
+  const sectionRef = useRef<HTMLElement>(null);
+  const globeBoxRef = useRef<HTMLDivElement>(null);
   const labelRef = useRef<HTMLDivElement>(null);
+  const labelBoxRef = useRef<HTMLSpanElement>(null);
+  const leaderRef = useRef<HTMLSpanElement>(null);
   const onLargestQuakeScreen = useCallback((p: ScreenPoint | null) => {
-    const el = labelRef.current;
-    if (!el) return;
-    if (p) el.style.transform = `translate(${p.x}px, ${p.y}px)`;
-    el.style.opacity = p?.visible ? "1" : "0";
+    const wrap = labelRef.current;
+    if (!wrap) return;
+    wrap.style.opacity = p?.visible ? "1" : "0";
+    const box = labelBoxRef.current;
+    const leader = leaderRef.current;
+    if (!p?.visible || !box || !leader) return;
+    // Hero edges in globe-box pixels (the marker's coordinates); null before layout.
+    const s = sectionRef.current?.getBoundingClientRect();
+    const g = globeBoxRef.current?.getBoundingClientRect();
+    const bounds =
+      s && g && s.width > 0
+        ? {
+            left: s.left - g.left + LABEL_EDGE_PX,
+            top: s.top - g.top + LABEL_EDGE_PX,
+            right: s.right - g.left - LABEL_EDGE_PX,
+            bottom: s.bottom - g.top - LABEL_EDGE_PX,
+          }
+        : null;
+    const place = placeCallout(p, { width: box.offsetWidth, height: box.offsetHeight }, bounds);
+    box.style.transform = `translate(${Math.round(place.left)}px, ${Math.round(place.top)}px)`;
+    leader.style.width = `${place.line.length.toFixed(1)}px`;
+    leader.style.transform = `translate(${p.x}px, ${p.y}px) rotate(${place.line.angle.toFixed(2)}deg)`;
   }, []);
 
   const globe = mode === "full" || mode === "lite";
 
   return (
-    <section className="relative isolate min-h-[max(100svh,640px)] overflow-hidden bg-background">
-      <div className="globe-box">
+    <section
+      ref={sectionRef}
+      data-rect="section"
+      className="relative isolate min-h-[max(100svh,640px)] overflow-hidden bg-background"
+    >
+      <div ref={globeBoxRef} data-rect="box" className="globe-box">
         {globe && (
           <GlobeCanvas
             mode={mode}
@@ -150,9 +180,17 @@ export function Hero() {
           >
             {callout && (
               <>
-                {/* 1 px leader from the marker to the label at (+48, −32): length 57.7 px, −33.7°. */}
-                <span className="absolute top-0 left-0 h-px w-[57.7px] origin-left -rotate-[33.69deg] bg-muted" />
-                <span className="absolute top-[-32px] left-[48px] -translate-y-1/2 border border-[rgb(243_239_231/0.16)] bg-scrim px-3 py-2 font-mono text-[0.8125rem] leading-[1.45] whitespace-nowrap">
+                {/* 1 px leader from the marker to the label's near edge; both placed by placeCallout. */}
+                <span
+                  ref={leaderRef}
+                  data-testid="callout-leader"
+                  className="absolute top-0 left-0 h-px origin-left bg-muted"
+                />
+                <span
+                  ref={labelBoxRef}
+                  data-testid="callout-box"
+                  className="absolute top-0 left-0 border border-[rgb(243_239_231/0.16)] bg-scrim px-3 py-2 font-mono text-[0.8125rem] leading-[1.45] whitespace-nowrap"
+                >
                   <span className="block text-foreground">{callout.line1}</span>
                   <span className="block text-muted">{callout.place}</span>
                 </span>
@@ -164,11 +202,14 @@ export function Hero() {
 
       <div aria-hidden="true" className="hero-scrim-desktop pointer-events-none absolute inset-0 hidden lg:block" />
 
-      <div className="pointer-events-none relative flex min-h-[max(100svh,640px)] flex-col">
-        <div className="hero-top pointer-events-auto flex flex-col pb-8 lg:flex-1 lg:pb-0">
+      {/* Text layer over the globe: lets pointer input through (drag, zoom), except on controls
+          and content-width text blocks (pointer-events-auto with w-fit). */}
+      <div data-testid="hero-overlay" className="pointer-events-none relative flex min-h-[max(100svh,640px)] flex-col">
+        <div className="hero-top flex flex-col pb-8 lg:flex-1 lg:pb-0">
           <header className="hero-pad flex min-h-16 items-center justify-between gap-4 pt-2">
             <p className="font-mono text-xs leading-none font-medium tracking-[0.14em] uppercase">Living Earth</p>
-            <div className="flex items-center gap-3">
+            {/* On the scrim: a globe zoomed in under the header cannot lower the contrast. */}
+            <div className={`flex min-h-11 items-center gap-1 rounded-full bg-scrim pl-4 ${mode === "full" ? "" : "pr-4"}`}>
               <span
                 data-testid="live-indicator"
                 className={`font-mono text-xs leading-none font-medium tracking-[0.14em] uppercase ${indicator.live ? "text-foreground" : "text-muted"}`}
@@ -184,7 +225,7 @@ export function Hero() {
                   aria-label="Pause rotation"
                   aria-pressed={paused}
                   onClick={() => setPaused((p) => !p)}
-                  className="grid size-11 place-items-center rounded-full text-foreground hover:bg-[rgb(243_239_231/0.08)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+                  className="pointer-events-auto grid size-11 place-items-center rounded-full text-foreground hover:bg-[rgb(243_239_231/0.08)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
                 >
                   <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="currentColor">
                     {paused ? <path d="M3 1.5v11L12.5 7z" /> : <path d="M2.5 1.5h3v11h-3zM8.5 1.5h3v11h-3z" />}
@@ -195,7 +236,7 @@ export function Hero() {
           </header>
 
           <div className="hero-pad flex flex-col pt-6 lg:my-auto lg:pt-0">
-            <div className="max-w-[34rem]">
+            <div className="pointer-events-auto w-fit max-w-[34rem]">
               <h1 className="hero-rise font-display text-[clamp(3rem,6vw+1rem,7.5rem)] leading-[0.95] font-normal tracking-[-0.01em]">
                 Earth,{" "}
                 <br />
@@ -239,8 +280,8 @@ export function Hero() {
 
         <div className="flex-1 lg:hidden" />
 
-        <div className="hero-pad pointer-events-auto bg-scrim pt-2 pb-3 text-sm leading-[1.5] text-muted lg:bg-transparent lg:pb-6">
-          <ul className="flex flex-col sm:flex-row sm:gap-x-6 lg:flex-col">
+        <div className="hero-pad bg-scrim pt-2 pb-3 text-sm leading-[1.5] text-muted lg:bg-transparent lg:pb-6">
+          <ul className="pointer-events-auto flex w-fit flex-col sm:flex-row sm:gap-x-6 lg:flex-col">
             <li>
               <span aria-hidden="true" className="text-quake">
                 ◯
@@ -255,10 +296,10 @@ export function Hero() {
             </li>
           </ul>
           <p className="flex flex-wrap items-center gap-x-6">
-            <a href="#credits" className="hero-link">
+            <a href="#credits" className="hero-link pointer-events-auto">
               Data: USGS · NASA FIRMS · Imagery: NASA
             </a>
-            <a href="#credits" className="hero-link">
+            <a href="#credits" className="hero-link pointer-events-auto">
               ↓ Data &amp; credits
             </a>
           </p>

@@ -115,7 +115,9 @@ bottom is cropped. Legend sits on `--scrim` at the bottom. The callout becomes p
 └──────────────────────┘
 ```
 
-Top bar: wordmark left; live indicator and the pause button right. Touch targets ≥ 44×44 px.
+Top bar: wordmark left; live indicator and the pause button right, on a `--scrim` pill (the globe can be
+zoomed in under it). Touch targets ≥ 44×44 px. The text layer lets pointer input through to the globe;
+only buttons, links and content-width text blocks take it.
 Scroll cue: `↓ Data & credits`, links to `#credits` (v1 has no story section yet).
 
 ## 5. Globe (Task 7)
@@ -125,7 +127,9 @@ Scene
   day–night line stays geographically correct while the view turns.
 - Default view on load: centred 35° east of the sub-solar longitude (the afternoon side, with the
   evening terminator in view on the right), latitude 15° N.
-- `OrbitControls`: rotate on drag, no pan, zoom 1.6–4.0 radii; damping 0.08.
+- `OrbitControls`: rotate on drag, no pan, zoom 1.6–4.0 radii; damping 0.08. Start at 4.0 radii (the
+  globe fills ~82% of its square box). Touch: `touch-action: pan-y`, so a vertical one-finger drag
+  scrolls the page; horizontal drags rotate, pinch zooms.
 
 Sun
 - Sun direction = `latLonToVector3(declination, subsolarLon, 1)` from the current UTC time;
@@ -165,6 +169,8 @@ Points (`PointLayer.tsx`, one `InstancedMesh` per layer, additive, `depthWrite: 
 - Desktop: label offset (+48 px, −32 px) from the marker's screen position, 1 px leader line in
   `--muted`, label on `--scrim` with a 1 px border `rgb(243 239 231 / 0.16)`, padding 8 × 12 px.
   When the marker turns to the far side (dot(normal, view) < 0.15), fade the label and line out (200 ms).
+  If the label would cross the hero's right edge, it flips to the left of the marker (−48 px); it is
+  then kept 8 px inside the hero on every side.
 - Mobile: no leader line; the same text as a block under the counter, prefixed `Largest:`.
 - Always in the DOM for screen readers, e.g. "Largest earthquake in the last 24 hours: magnitude 6.1,
   10 km deep, 3 h ago, 112 km SW of …". The label is not focusable on its own.
@@ -176,11 +182,11 @@ durations 200 / 400 / 800 / 1600 ms. Animate only opacity and transform in the D
 
 | Element | Full | Lite | Reduced motion |
 |---|---|---|---|
-| Intro | stars fade in (400 ms); the terminator sweeps from full night to the real position (1600 ms, ease-out); headline rises 12 px + fades (800 ms, starts at 600 ms) | globe fades in (400 ms) | no sweep, no rise; content shown at once |
+| Intro | stars fade in (400 ms); the terminator sweeps from full night to the real position (1600 ms, ease-out); headline rises 12 px + fades (600 ms, starts at 100 ms, so LCP is not held back) | globe fades in (400 ms); headline rise as in full (CSS only knows reduced motion) | no sweep, no rise; content shown at once |
 | Rotation | camera orbit 1 turn / 120 s; stops on drag; resumes after 4 s idle with a 1.2 s ease-in | none (plan) | none |
 | Quake pulse | ring grows r → 3r and fades, 2.4 s ease-out, random phase; **only quakes < 6 h old**; older rings stay still | none | none |
 | Fire flicker | brightness 0.75–1.0, per-point noise, 0.8–1.6 s period | none | none |
-| Counter | counts up once (800 ms); later updates cross-fade (200 ms) | cross-fade | number shown at once |
+| Counter | counts up once (800 ms); later updates switch at once (no cross-fade in v1) | same | number shown at once |
 | Callout | fades with visibility (200 ms) | same | instant |
 
 - **Pause button** (WCAG 2.2.2) in full mode: 44×44 px, label "Pause rotation" with `aria-pressed`

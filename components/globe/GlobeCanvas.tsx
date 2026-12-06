@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentRef } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import { Color, Vector3 } from "three";
@@ -122,9 +122,19 @@ export function GlobeCanvas({ mode, quakes, fires, paused = false, onLargestQuak
  * Drag to rotate, no pan, zoom 1.6–4 radii. In full mode the camera orbits the fixed Earth
  * (1 turn / 120 s) so the day–night line stays true; drag stops it, it resumes after 4 s idle
  * with a 1.2 s ease-in.
+ *
+ * Touch: OrbitControls sets `touch-action: none`, so a finger on the globe could never scroll the
+ * page. `pan-y` gives vertical one-finger drags back to the browser (page scroll; the controls get
+ * pointercancel and stop); horizontal drags still rotate, and pinch still zooms.
  */
 function Controls({ orbit }: { orbit: boolean }) {
   const clock = useThree((s) => s.clock);
+  const controls = useRef<ComponentRef<typeof OrbitControls>>(null);
+  // Runs after drei's connect() (child effects first), which is what sets "none".
+  useEffect(() => {
+    const el = controls.current?.domElement;
+    if (el) el.style.touchAction = "pan-y";
+  });
   const dragging = useRef(false);
   // First orbit starts when the 1.6 s intro sweep ends.
   const idleSince = useRef(INTRO_S - RESUME_AFTER_S);
@@ -148,6 +158,7 @@ function Controls({ orbit }: { orbit: boolean }) {
 
   return (
     <OrbitControls
+      ref={controls}
       makeDefault
       enablePan={false}
       enableDamping
