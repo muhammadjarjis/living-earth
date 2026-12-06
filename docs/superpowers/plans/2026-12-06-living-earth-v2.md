@@ -17,7 +17,7 @@
 ## Global Constraints
 
 - Node 24, English-only copy, one page. Order on the page: Hero, Story (v2b), Explore, Credits.
-- **Do not break the v1 hero.** Lighthouse mobile on the production build: Performance ≥ 80, Accessibility = 100, Best Practices = 100, SEO = 100, CLS < 0.1. First Load JS of `/` may grow ≤ 3 KB gzip over the Task 2 baseline (lazy-mount code only). Story and Explore code and data load only when near the viewport.
+- **Do not break the v1 hero.** Lighthouse mobile on the production build: Performance ≥ 80, Accessibility = 100, Best Practices = 100, SEO = 100, CLS < 0.1. First Load JS of `/` ≤ 190,584 B gzip (README "v2 baseline": 187,512 B + 3 KB; method: sum of gzip sizes of all `<script src="/_next/...">` in the HTML of `/` on `next start`; Lighthouse = median of 5 runs, lighthouse@12 mobile). Story and Explore code and data load only when near the viewport.
 - Historical data: produced only by `scripts/`, committed in `public/data/`, **never fetched during the Vercel build or by the server at request time**. Total gzip size of `public/data/*` < 500,000 bytes (tested, Task 8).
 - Every dataset has a `public/data/sources.json` entry: `{ name, dataset, url, version, doi, licence, citation, fetchedAt }` (`fetchedAt` = `YYYY-MM-DD`; `doi` null when the source has none). **The task that adds a dataset also adds its credit and citation in `lib/credits.ts` + the credits test.** Citation text is copied from the source's own page, never written from memory.
 - Copy rules: "tree cover loss", never "deforestation" (tested, Task 8). Numbers in chapter copy come from the data files, never hard-coded. Not for emergency use. Data may be delayed. (existing disclaimer stays).
@@ -110,7 +110,7 @@ tests/                        mirror of the above (+ tests/fixtures/history/)
 - [ ] **Step 2:** Run `npx vitest run tests/lazy-mount.test.tsx`. Expected: FAIL.
 - [ ] **Step 3:** Implement; the observer disconnects on unmount and when it fires with `keep`.
 - [ ] **Step 4:** Run tests. Expected: PASS.
-- [ ] **Step 5:** Run `npm run build` on the untouched page (before wiring `LazyMount` anywhere) and write the "First Load JS" of `/` and the Lighthouse mobile scores into `README.md` under "v2 baseline" (this is the reference for the Global Constraints). Commit `feat: LazyMount and useNearViewport, record v2 baseline`.
+- [ ] **Step 5:** Done by Jack, not Dev (the sandbox cannot run `npm run build`): the baseline was measured on commit `cd797b0` and is in `README.md` under "v2 baseline".
 
 ### Task 3: Explore design (Designer, then Jack approves)
 
@@ -165,7 +165,7 @@ tests/                        mirror of the above (+ tests/fixtures/history/)
   - render mode `static` → no globe; the `QuakeList` and counts still render.
 - [ ] **Step 2:** Run `npx vitest run tests/explore.test.tsx`. Expected: FAIL.
 - [ ] **Step 3:** Implement per DESIGN.md §12. The panel is `aria-live="polite"`. Hint text near the globe: "Ctrl/⌘ + scroll to zoom".
-- [ ] **Step 4:** Run `npm test && npm run lint && npm run build`. Expected: PASS; `/` First Load JS within +3 KB of the README baseline.
+- [ ] **Step 4:** Run `npm test && npm run lint && npm run build`. Expected: PASS; `/` First Load JS ≤ 190,584 B gzip (README "v2 baseline", same method).
 - [ ] **Step 5:** Commit `feat(explore): Explore section with layer toggles, details and keyboard list`.
 
 ### Task 6: Pause the hero globe when it is off screen
@@ -367,7 +367,7 @@ tests/                        mirror of the above (+ tests/fixtures/history/)
 - [ ] **Step 1: Failing tests** (GSAP and `StoryStage` mocked): all 4 chapter titles and paragraphs are in the DOM before any scroll; with reduced motion `matchMedia` true → `useStoryProgress` is called with `enabled: false` and no ScrollTrigger is created; render mode `static` → no `StoryStage` and the 4 chapters render; GSAP import rejecting → chapters still render, no throw; unmount kills the ScrollTrigger instances (spy `kill`).
 - [ ] **Step 2:** Run `npx vitest run tests/story-section.test.tsx`. Expected: FAIL.
 - [ ] **Step 3:** Implement per §13. Pure CSS sticky; no GSAP pinning. Reserve the section height from SSR (chapters × chapter height) so nothing shifts when it mounts.
-- [ ] **Step 4:** Run `npm test && npm run lint && npm run build`. Expected: PASS; `/` First Load JS still within +3 KB of the baseline (GSAP and the stage live in the lazy chunk; check the build output).
+- [ ] **Step 4:** Run `npm test && npm run lint && npm run build`. Expected: PASS; `/` First Load JS still ≤ 190,584 B gzip (README "v2 baseline", same method) (GSAP and the stage live in the lazy chunk; check the build output).
 - [ ] **Step 5:** Commit `feat(story): sticky stage with scroll-driven camera and reduced-motion/no-WebGL paths`.
 
 ### Task 17: Chapter 1 — temperature layer
@@ -473,7 +473,7 @@ tests/                        mirror of the above (+ tests/fixtures/history/)
 ### Task 22: v2b gate (Reviewer, then Jack)
 
 - [ ] **Step 1:** Reviewer: `/review` on the v2b commits, `npm run build && npm start`, `/qa` through all four chapters on desktop and mobile emulation, with reduced motion on, and with WebGL disabled.
-- [ ] **Step 2:** Lighthouse mobile on the production build: Performance ≥ 80, A11y/BP/SEO = 100, CLS < 0.1; also record scroll smoothness (DevTools Performance, no long tasks > 100 ms while scrubbing) and that First Load JS of `/` is within +3 KB of the README baseline.
+- [ ] **Step 2:** Lighthouse mobile on the production build: Performance ≥ 80, A11y/BP/SEO = 100, CLS < 0.1; also record scroll smoothness (DevTools Performance, no long tasks > 100 ms while scrubbing) and that First Load JS of `/` is ≤ 190,584 B gzip (README "v2 baseline", same method).
 - [ ] **Step 2b: GPU memory on mobile.** The page can hold 3 WebGL canvases (hero, Story, Explore). On a real or emulated mid-range phone, scroll the whole page and note memory (Chrome DevTools Memory/Performance monitor, GPU memory) and any context-lost or jank. If it is heavy, unmount the Story and Explore canvases when they are far from the viewport: `LazyMount`/`useNearViewport` already support `keep: false`; use it for the canvas only, keep the text and charts mounted; add a test that the canvas is removed when far and the chapter text stays. Report numbers either way.
 - [ ] **Step 3:** Check data: `public/data` gzip total < 500 KB (test), `sources.json` has 4 entries with versions and fetch dates, credits show all four with citations, the word "deforestation" appears nowhere.
 - [ ] **Step 4:** Check the Network panel: no `/data/*` request before a chapter is near the viewport; nothing from `/data/*` is requested by Explore or the hero.
