@@ -61,3 +61,17 @@ export type TemperatureMeta = {
   globalMeanC: (number | null)[];
   file: "temperature.bin";
 };
+
+/**
+ * public/data/ice.json. September Arctic sea ice for `years` (with `extentMkm2`, the official
+ * extent). `edgeLatDeg[y][i]` = latitude (0.1°) of the main pack's outer edge on the meridian
+ * lon = `startLonDeg` + i × `stepDeg` (i = 0..359), 90 where no ice reaches it; the ring closes by
+ * wrapping 359 → 0 (no duplicate stored). Simplified: open water and islands inside the edge are not kept.
+ */
+export type IceData = {
+  years: number[];
+  extentMkm2: number[];
+  stepDeg: 1;
+  startLonDeg: -180;
+  edgeLatDeg: number[][];
+};

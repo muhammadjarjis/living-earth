@@ -10,6 +10,7 @@ import { Credits } from "../components/credits/Credits";
 import { CREDITS, TREE_COVER_LOSS_CAVEAT, formatSatellite, satelliteOf } from "../lib/credits";
 import { PORTFOLIO_URL, REPO_URL, httpsUrlOrNull } from "../lib/site";
 import FOREST from "../public/data/forest-indonesia.json";
+import ICE from "../public/data/ice.json";
 import SOURCES from "../public/data/sources.json";
 
 const NOW = Date.UTC(2026, 11, 6, 12, 0);
@@ -52,6 +53,7 @@ describe("CREDITS", () => {
       "NOAA Global Monitoring Laboratory",
       "Hansen/UMD/Google/USGS/NASA, via Global Forest Watch",
       "NASA GISS/GISTEMP",
+      "NSIDC Sea Ice Index (G02135), Version 4",
     ]);
   });
 
@@ -88,6 +90,18 @@ describe("CREDITS", () => {
     expect(g?.licence).toBe(src.licence);
     expect(g?.doi).toBe(src.doi);
     expect(g?.fetchedAt).toBe(src.fetchedAt);
+  });
+
+  test("NSIDC credit: simplified outlines for the data's years, citation, licence, DOI and fetchedAt equal to sources.json", () => {
+    const n = CREDITS.find((c) => c.name === "NSIDC Sea Ice Index (G02135), Version 4");
+    const src = SOURCES["nsidc-sea-ice"];
+    expect(n?.what).toBe(
+      `September Arctic sea-ice extent outlines for ${ICE.years.slice(0, -1).join(", ")} and ${ICE.years.at(-1)}, simplified to the outer edge on each meridian (open water and islands inside the edge are not shown)`,
+    );
+    expect(n?.creditLines).toEqual([src.citation]);
+    expect(n?.licence).toBe(src.licence);
+    expect(n?.doi).toBe(src.doi);
+    expect(n?.fetchedAt).toBe(src.fetchedAt);
   });
 
   test("TREE_COVER_LOSS_CAVEAT is the plan's sentence", () => {
@@ -178,6 +192,15 @@ describe("Credits section", () => {
     const g = screen.getByRole("heading", { level: 3, name: "NASA GISS/GISTEMP" }).closest("li")!;
     expect(within(g).getByText(`Data fetched: ${src.fetchedAt}`)).toBeTruthy();
     expect(within(g).getByRole("link", { name: src.doi! }).getAttribute("href")).toBe(`https://doi.org/${src.doi}`);
+  });
+
+  test("the NSIDC credit renders its DOI, fetch date and the word 'simplified'", () => {
+    render(<Credits />);
+    const src = SOURCES["nsidc-sea-ice"];
+    const n = screen.getByRole("heading", { level: 3, name: "NSIDC Sea Ice Index (G02135), Version 4" }).closest("li")!;
+    expect(within(n).getByText(`Data fetched: ${src.fetchedAt}`)).toBeTruthy();
+    expect(within(n).getByRole("link", { name: src.doi! }).getAttribute("href")).toBe(`https://doi.org/${src.doi}`);
+    expect(n.textContent).toMatch(/simplified/);
   });
 
   test("a DOI renders as a doi.org link", () => {

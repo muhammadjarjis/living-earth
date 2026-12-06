@@ -124,6 +124,20 @@ export const CREDITS: Credit[] = [
     fetchedAt: "2026-12-06",
     doi: "10.1029/2023JD040179",
   },
+  // Citation copied from "Data Citation and Acknowledgment" on nsidc.org/data/g02135/versions/4 (= sources.json).
+  {
+    name: "NSIDC Sea Ice Index (G02135), Version 4",
+    what: "September Arctic sea-ice extent outlines for 1979, 1990, 2000, 2012 and 2026, simplified to the outer edge on each meridian (open water and islands inside the edge are not shown)",
+    url: "https://nsidc.org/data/g02135/versions/4",
+    urlLabel: "NSIDC: Sea Ice Index, Version 4",
+    licence:
+      'Free to access (the dataset page marks it "isAccessibleForFree"). "As a condition of using these data, you must cite the use of this data set."',
+    creditLines: [
+      "Fetterer, F., Knowles, K., Meier, W. N., Savoie, M., Windnagel, A. K. & Stafford, T. (2025). Sea Ice Index. (G02135, Version 4). [Data Set]. Boulder, Colorado USA. National Snow and Ice Data Center. https://doi.org/10.7265/a98x-0f50. September Arctic extent polygons and monthly extents. Date Accessed 2026-12-06.",
+    ],
+    fetchedAt: "2026-12-06",
+    doi: "10.7265/a98x-0f50",
+  },
 ];
 
 const SATELLITES: Record<string, string> = {
