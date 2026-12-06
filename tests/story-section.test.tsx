@@ -233,7 +233,7 @@ describe("StorySection", () => {
       class {
         constructor(private cb: (e: { isIntersecting: boolean; target: Element }[]) => void) {}
         observe(el: Element) {
-          if (el === document.querySelectorAll("#story article")[i])
+          if (el === document.querySelectorAll("#story article")[i] || el.id === "story")
             queueMicrotask(() => act(() => this.cb([{ isIntersecting: true, target: el }])));
         }
         disconnect() {}
@@ -319,5 +319,32 @@ describe("StorySection", () => {
     act(() => fourth.onUpdate({ progress: 0.75 }));
     await act(() => new Promise((r) => requestAnimationFrame(() => r(undefined))));
     expect(chart.querySelectorAll("[data-testid=forest-bar]")).toHaveLength(3);
+  });
+
+  test("the stage and ScrollTriggers wait until the section is in view (no WebGL work at page load)", async () => {
+    const observers: { cb: (e: { isIntersecting: boolean; target: Element }[]) => void; els: Element[] }[] = [];
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        els: Element[] = [];
+        constructor(public cb: (e: { isIntersecting: boolean; target: Element }[]) => void) {
+          observers.push(this);
+        }
+        observe(el: Element) {
+          this.els.push(el);
+        }
+        disconnect() {}
+      },
+    );
+    render(<StorySection />);
+    await flush();
+    expect(screen.queryByTestId("story-stage")).toBeNull();
+    expect(mocks.create).not.toHaveBeenCalled();
+    expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(4);
+    const section = document.getElementById("story")!;
+    const o = observers.find((x) => x.els.includes(section))!;
+    act(() => o.cb([{ isIntersecting: true, target: section }]));
+    expect(screen.getByTestId("story-stage")).toBeTruthy();
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(4));
   });
 });

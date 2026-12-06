@@ -10,6 +10,7 @@ import { temperatureCopy } from "../../lib/story/temperature";
 import { useRenderMode } from "../hero/useRenderMode";
 import { Co2Chart } from "./Co2Chart";
 import { ForestChart } from "./ForestChart";
+import { useNearViewport } from "../lazy/useNearViewport";
 import { useStoryProgress } from "./useStoryProgress";
 
 // WebGL is client-only; three.js and GSAP stay in this lazily mounted chunk, never in the hero's.
@@ -35,8 +36,11 @@ export function StorySection() {
 
   const sectionRef = useRef<HTMLElement>(null);
   const chapterRefs = useRef<(HTMLElement | null)[]>([]);
+  // The WebGL stage and ScrollTrigger start only once the section is in view: LazyMount mounts the
+  // section 600 px early (≈ page load, right under the hero), and the canvas cost TBT there.
+  const inView = useNearViewport(sectionRef, { margin: "0px 0px" });
   const { progress, active } = useStoryProgress(sectionRef, chapterRefs, {
-    enabled: globe && !reducedMotion,
+    enabled: globe && !reducedMotion && inView,
   });
   const { data, failed } = useChapterData(active, !globe);
   const [decade, setDecade] = useState(0);
@@ -63,16 +67,18 @@ export function StorySection() {
         {globe && (
           <div className="story-stage">
             <div className="story-globe-box">
-              <StoryStage
-                mode={mode}
-                progress={progress}
-                active={active}
-                reducedMotion={reducedMotion}
-                data={data}
-                onDecade={setDecade}
-                onIceYear={setIceYear}
-                onError={onStageError}
-              />
+              {inView && (
+                <StoryStage
+                  mode={mode}
+                  progress={progress}
+                  active={active}
+                  reducedMotion={reducedMotion}
+                  data={data}
+                  onDecade={setDecade}
+                  onIceYear={setIceYear}
+                  onError={onStageError}
+                />
+              )}
             </div>
             {temperature && active === 0 && (
               <p data-testid="story-decade" aria-live="off" className="story-decade font-mono text-base font-medium">
