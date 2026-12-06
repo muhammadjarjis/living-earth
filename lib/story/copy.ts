@@ -1,5 +1,6 @@
 import type { HistoryKey, Loaded } from "../history/load";
 import type { Chapter, ChapterId } from "./chapters";
+import { co2Copy } from "./co2-path";
 import { iceCopy } from "./ice";
 import { temperatureCopy } from "./temperature";
 
@@ -24,7 +25,7 @@ const VALUES: Record<ChapterId, (d: StoryData) => Values | null> = {
     const { iceFirstYear, iceExtentFirst, iceLastYear, iceExtentLast } = iceCopy(d.ice);
     return { iceFirstYear, iceExtentFirst, iceLastYear, iceExtentLast };
   },
-  co2: () => null,
+  co2: (d) => (d.co2 ? co2Copy(d.co2) : null),
   forest: () => null,
 };
 

@@ -6,6 +6,7 @@ import type { RenderMode } from "../lib/types";
 const mocks = vi.hoisted(() => ({
   mode: "full" as RenderMode | null,
   reduced: false,
+  desktop: false,
   stage: null as null | {
     active: number;
     progress: { current: number };
@@ -30,10 +31,21 @@ vi.mock("next/dynamic", () => ({
     },
 }));
 vi.mock("../lib/history/load", () => ({ loadHistory: mocks.load }));
-vi.mock("gsap", () => ({ gsap: { registerPlugin: mocks.registerPlugin }, default: { registerPlugin: mocks.registerPlugin } }));
+vi.mock("gsap", () => ({
+  gsap: { registerPlugin: mocks.registerPlugin },
+  default: { registerPlugin: mocks.registerPlugin },
+}));
 vi.mock("gsap/ScrollTrigger", () => ({ ScrollTrigger: { create: mocks.create } }));
 
 import { StorySection } from "../components/story/StorySection";
+
+const CO2 = {
+  t: [1958.208, 1959.042, 1959.958, 2026.792],
+  ppm: [315.7, 315.6, 316.4, 426.69],
+  trend: [315, 315.8, 316.2, 429.98],
+  siteChange: { from: 2022.917, to: 2023.5, note: "Observations are from the Maunakea Observatories." },
+  latest: { t: 2026.792, ppm: 426.69 },
+};
 
 const ICE = {
   years: [1979, 2026],
@@ -61,20 +73,25 @@ const TEMP_META = {
 beforeEach(() => {
   mocks.mode = "full";
   mocks.reduced = false;
+  mocks.desktop = false;
   mocks.stage = null;
   mocks.create.mockReset().mockImplementation(() => ({ kill: mocks.kill }));
   mocks.kill.mockReset();
-  mocks.load.mockReset().mockImplementation((key: string) =>
-    key === "temperature"
-      ? Promise.resolve({ meta: TEMP_META, cells: new Uint8Array() })
-      : key === "ice"
-        ? Promise.resolve(ICE)
-        : new Promise(() => {}),
-  );
+  mocks.load
+    .mockReset()
+    .mockImplementation((key: string) =>
+      key === "temperature"
+        ? Promise.resolve({ meta: TEMP_META, cells: new Uint8Array() })
+        : key === "ice"
+          ? Promise.resolve(ICE)
+          : key === "co2"
+            ? Promise.resolve(CO2)
+            : new Promise(() => {}),
+    );
   vi.stubGlobal(
     "matchMedia",
     vi.fn((q: string) => ({
-      matches: q.includes("reduce") ? mocks.reduced : false,
+      matches: q.includes("reduce") ? mocks.reduced : q.includes("1024") ? mocks.desktop : false,
       addEventListener: () => {},
       removeEventListener: () => {},
     })),
@@ -183,7 +200,9 @@ describe("StorySection", () => {
     mocks.reduced = true;
     render(<StorySection />);
     const chapter = document.querySelectorAll("#story article")[1];
-    await waitFor(() => expect(chapter.textContent).toContain("In 1979 it covered 7.05 million km²; in 2026, 4.81 million km²."));
+    await waitFor(() =>
+      expect(chapter.textContent).toContain("In 1979 it covered 7.05 million km²; in 2026, 4.81 million km²."),
+    );
     expect(mocks.stage!.data.ice).toBeTruthy();
     // reduced motion: active comes from the IntersectionObserver; label only while chapter 2 is active
     expect(screen.queryByTestId("story-year")).toBeNull();
@@ -199,5 +218,70 @@ describe("StorySection", () => {
     act(() => mocks.stage!.onIceYear!(1));
     expect(screen.getByTestId("story-year").textContent).toBe("2026September extent: 4.81 million km²");
     expect(screen.queryByTestId("story-decade")).toBeNull();
+  });
+
+  /** Reduced motion / static: an IntersectionObserver stub that reports chapter `i` crossing the middle. */
+  const ioAt = (i: number) =>
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(private cb: (e: { isIntersecting: boolean; target: Element }[]) => void) {}
+        observe(el: Element) {
+          if (el === document.querySelectorAll("#story article")[i])
+            queueMicrotask(() => act(() => this.cb([{ isIntersecting: true, target: el }])));
+        }
+        disconnect() {}
+      },
+    );
+
+  test("chapter 3: CO₂ data loads once chapter 2 is reached; the chart is an image named by its values", async () => {
+    render(<StorySection />);
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(4));
+    expect(mocks.load).not.toHaveBeenCalledWith("co2");
+    const second = mocks.create.mock.calls[1][0] as { onUpdate: (s: { progress: number }) => void };
+    act(() => second.onUpdate({ progress: 0.1 }));
+    const chart = await screen.findByRole("img", { name: /316\.0 ppm.*426\.7 ppm/ });
+    expect(document.querySelectorAll("#story article")[2].contains(chart)).toBe(true);
+    expect(chart.textContent).toContain("Maunakea");
+  });
+
+  test("chapter 3: reduced motion and static mode draw the whole line", async () => {
+    ioAt(2);
+    mocks.reduced = true;
+    render(<StorySection />);
+    await screen.findByRole("img", { name: /426\.7 ppm/ });
+    const d = document.querySelector("[data-testid=co2-ppm]")!.getAttribute("d")!;
+    expect(d.match(/[ML]/g)).toHaveLength(4);
+    cleanup();
+    mocks.reduced = false;
+    mocks.mode = "static";
+    render(<StorySection />);
+    await screen.findByRole("img", { name: /426\.7 ppm/ });
+    expect(document.querySelector("[data-testid=co2-ppm]")!.getAttribute("d")!.match(/[ML]/g)).toHaveLength(4);
+  });
+
+  test("a failed chapter shows the §13 message in small muted text", async () => {
+    mocks.load.mockImplementation(() => Promise.reject(new Error("x")));
+    render(<StorySection />);
+    const msgs = await screen.findAllByText("This chapter's data could not be loaded.");
+    expect(msgs[0].className).toContain("text-sm");
+  });
+
+  test("chapter 3: the line follows the scroll only on desktop (sticky text); mobile draws it whole", async () => {
+    const reach = async () => {
+      await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(4));
+      const third = mocks.create.mock.calls[2][0] as { onUpdate: (s: { progress: number }) => void };
+      act(() => third.onUpdate({ progress: 0 }));
+      await screen.findByRole("img", { name: /426\.7 ppm/ });
+      await act(() => new Promise((r) => requestAnimationFrame(() => r(undefined))));
+      return document.querySelector("[data-testid=co2-ppm]")!.getAttribute("d")!.match(/[ML]/g)?.length ?? 0;
+    };
+    render(<StorySection />);
+    expect(await reach()).toBe(4);
+    cleanup();
+    mocks.create.mockClear();
+    mocks.desktop = true;
+    render(<StorySection />);
+    expect(await reach()).toBeLessThan(4);
   });
 });

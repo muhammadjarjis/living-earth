@@ -8,6 +8,7 @@ import { CHAPTER_DATA, chapterCopy, type StoryData } from "../../lib/story/copy"
 import { iceCopy } from "../../lib/story/ice";
 import { temperatureCopy } from "../../lib/story/temperature";
 import { useRenderMode } from "../hero/useRenderMode";
+import { Co2Chart } from "./Co2Chart";
 import { useStoryProgress } from "./useStoryProgress";
 
 // WebGL is client-only; three.js and GSAP stay in this lazily mounted chunk, never in the hero's.
@@ -115,10 +116,18 @@ export function StorySection() {
                         </p>
                       ))}
                       {c.id === "temperature" && <TemperatureLegend />}
+                      {c.id === "co2" && data.co2 && (
+                        <Co2Chart
+                          data={data.co2}
+                          progress={progress}
+                          animate={globe && !reducedMotion}
+                          live={Math.abs(active - 2) <= 1}
+                        />
+                      )}
                       <p className="mt-3 max-w-[34rem] text-sm leading-[1.5] text-muted">{copy.note}</p>
                     </>
                   ) : (
-                    <p className="mt-4 max-w-[34rem] text-base leading-[1.6] text-muted">
+                    <p className="mt-4 max-w-[34rem] text-sm leading-[1.5] text-muted">
                       {failed.has(CHAPTER_DATA[c.id])
                         ? "This chapter's data could not be loaded."
                         : "Loading the record…"}
