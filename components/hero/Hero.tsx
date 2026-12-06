@@ -8,8 +8,8 @@ import { liveIndicator, type LiveState } from "../../lib/live-state";
 import type { Fire, Quake } from "../../lib/types";
 import type { ScreenPoint } from "../globe/GlobeCanvas";
 import { placeCallout } from "../globe/callout-placement";
+import { useLiveData } from "../live/LiveDataProvider";
 import { StaticEarth } from "./StaticEarth";
-import { useLive } from "./useLive";
 import { useRenderMode } from "./useRenderMode";
 
 // WebGL is client-only; the bundle loads only once the mode is full or lite.
@@ -83,9 +83,8 @@ function ageLine(quakes: LiveState<Quake>, fires: LiveState<Fire>, now: number):
 export function Hero() {
   const mode = useRenderMode();
   const reducedMotion = useSyncExternalStore(subscribeReduced, getReduced, () => false);
-  const quakes = useLive<Quake>("/api/quakes");
-  const fires = useLive<Fire>("/api/fires");
-  // Fires also carry `satellite` (FiresResponse); the hero does not show it (DESIGN.md has no slot).
+  const { quakes, fires } = useLiveData();
+  // The hero credit line stays "NASA FIRMS"; the satellite name is shown in the credits section.
   const [paused, setPaused] = useState(false);
 
   // Ages and the 30-min LIVE limit move with time, not only with new data.
@@ -296,10 +295,10 @@ export function Hero() {
             </li>
           </ul>
           <p className="flex flex-wrap items-center gap-x-6">
-            <a href="#credits" className="hero-link pointer-events-auto">
+            <a href="#credits" className="text-link pointer-events-auto">
               Data: USGS · NASA FIRMS · Imagery: NASA
             </a>
-            <a href="#credits" className="hero-link pointer-events-auto">
+            <a href="#credits" className="text-link pointer-events-auto">
               ↓ Data &amp; credits
             </a>
           </p>

@@ -83,7 +83,7 @@ body {
   );
 }
 
-.hero-link {
+.text-link {
   display: inline-flex;
   min-height: 44px;
   align-items: center;
@@ -91,10 +91,10 @@ body {
   text-decoration-color: rgb(243 239 231 / 0.3);
   text-underline-offset: 3px;
 }
-.hero-link:hover {
+.text-link:hover {
   color: var(--foreground);
 }
-.hero-link:focus-visible {
+.text-link:focus-visible {
   outline: 2px solid var(--foreground);
   outline-offset: 2px;
 }

@@ -1,10 +1,15 @@
+import { Credits } from "../components/credits/Credits";
 import { Hero } from "../components/hero/Hero";
+import { LiveDataProvider } from "../components/live/LiveDataProvider";
 
 export default function Home() {
   return (
     <main className="flex-1">
-      <Hero />
-      {/* Task 9: <Credits /> mounts here with id="credits" (the hero links to #credits). */}
+      {/* One poll of the live APIs for the whole page: the hero and the credits share it. */}
+      <LiveDataProvider>
+        <Hero />
+        <Credits />
+      </LiveDataProvider>
     </main>
   );
 }

@@ -1,0 +1,164 @@
+import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
+import { afterEach, beforeEach, describe, expect, it, test, vi } from "vitest";
+
+// No WebGL in jsdom: keep the hero in static mode so Home renders without a canvas.
+vi.mock("../components/hero/useRenderMode", () => ({ useRenderMode: () => "static" }));
+
+import Home from "../app/page";
+import { Credits } from "../components/credits/Credits";
+import { CREDITS, formatSatellite, satelliteOf } from "../lib/credits";
+import { PORTFOLIO_URL, REPO_URL, httpsUrlOrNull } from "../lib/site";
+
+const NOW = Date.UTC(2026, 11, 6, 12, 0);
+const fires = (satellite?: unknown) =>
+  Response.json({
+    items: [{ lat: 0, lon: 0, frp: 5, confidence: "nominal", acquiredAt: NOW }],
+    fetchedAt: new Date(NOW).toISOString(),
+    source: "NASA FIRMS",
+    ...(satellite === undefined ? {} : { satellite }),
+  });
+const quakes = () =>
+  Response.json({ items: [], fetchedAt: new Date(NOW).toISOString(), source: "USGS" });
+
+function stubApi(firesResponse: () => Response) {
+  const fetchMock = vi.fn((url: string) =>
+    Promise.resolve(url.includes("/api/fires") ? firesResponse() : quakes()),
+  );
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+}
+const settle = () => act(() => vi.advanceTimersByTimeAsync(0));
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval", "setTimeout", "clearTimeout"] });
+  vi.setSystemTime(NOW);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe("CREDITS", () => {
+  test("exactly the three v1 sources, by name only", () => {
+    expect(CREDITS.map((c) => c.name)).toEqual(["USGS", "NASA FIRMS", "NASA"]);
+  });
+
+  test("every entry has a non-empty https url and licence", () => {
+    for (const c of CREDITS) {
+      expect(c.licence.trim(), c.name).not.toBe("");
+      expect(httpsUrlOrNull(c.url), c.name).not.toBeNull();
+      for (const s of c.sources ?? []) expect(httpsUrlOrNull(s.url), s.label).not.toBeNull();
+    }
+  });
+
+  test("NASA texture credit lines are quoted exactly from public/textures/CREDITS.md", () => {
+    const nasa = CREDITS.find((c) => c.name === "NASA");
+    expect(nasa?.creditLines).toEqual([
+      "Blue Marble: Next Generation — NASA Earth Observatory",
+      "Black Marble 2016 — NASA Earth Observatory images by Joshua Stevens, using Suomi NPP VIIRS data from Miguel Román, NASA GSFC.",
+    ]);
+  });
+});
+
+describe("formatSatellite / satelliteOf", () => {
+  test("FIRMS source codes → display names", () => {
+    expect(formatSatellite("VIIRS_NOAA20_NRT")).toBe("VIIRS NOAA-20");
+    expect(formatSatellite("VIIRS_NOAA21_NRT")).toBe("VIIRS NOAA-21");
+    expect(formatSatellite("VIIRS_SNPP_NRT")).toBe("VIIRS S-NPP");
+  });
+
+  test("an unknown code is shown as it is, never a guess", () => {
+    expect(formatSatellite("MODIS_NRT")).toBe("MODIS_NRT");
+  });
+
+  test("satelliteOf reads only a non-empty string from the fires response", () => {
+    const base = { items: [], fetchedAt: "x", source: "NASA FIRMS" };
+    expect(satelliteOf({ ...base, satellite: "VIIRS_NOAA20_NRT" } as never)).toBe("VIIRS NOAA-20");
+    expect(satelliteOf(base)).toBeNull();
+    expect(satelliteOf({ ...base, satellite: 42 } as never)).toBeNull();
+    expect(satelliteOf({ ...base, satellite: " " } as never)).toBeNull();
+    expect(satelliteOf(null)).toBeNull();
+  });
+});
+
+describe("Credits section", () => {
+  test("names, disclaimer verbatim, repo link, id=credits for the hero's #credits links", () => {
+    render(<Credits />);
+    const section = screen.getByRole("region", { name: "Data & credits" });
+    expect(section.id).toBe("credits");
+    expect(within(section).getByRole("heading", { level: 2, name: "Data & credits" })).toBeTruthy();
+    for (const name of ["USGS", "NASA FIRMS", "NASA"]) {
+      expect(within(section).getByRole("heading", { level: 3, name })).toBeTruthy();
+    }
+    expect(within(section).getByText("Not for emergency use. Data may be delayed.")).toBeTruthy();
+    expect(within(section).getByRole("link", { name: /source code on GitHub/i }).getAttribute("href")).toBe(REPO_URL);
+    expect(REPO_URL).toBe("https://github.com/muhammadjarjis/living-earth");
+    expect(within(section).getByText(/Non-commercial/)).toBeTruthy();
+  });
+
+  test("portfolio link rendered when a valid https URL is set", () => {
+    render(<Credits portfolioUrl="https://example.com/" />);
+    expect(screen.getByRole("link", { name: /portfolio/i }).getAttribute("href")).toBe("https://example.com/");
+  });
+
+  test("no portfolio link when the URL is empty or not https (no broken link)", () => {
+    for (const bad of ["", "http://example.com", "javascript:alert(1)", "not a url"]) {
+      render(<Credits portfolioUrl={bad} />);
+      expect(screen.queryByRole("link", { name: /portfolio/i }), bad).toBeNull();
+      cleanup();
+    }
+  });
+
+  it.todo("PORTFOLIO_URL in lib/site.ts is filled in by the site owner (empty for now: no portfolio link)");
+  test("PORTFOLIO_URL is empty or a valid https URL", () => {
+    expect(PORTFOLIO_URL === "" || httpsUrlOrNull(PORTFOLIO_URL) !== null).toBe(true);
+  });
+
+  test("every link has visible focus and a ≥ 44 px target", () => {
+    render(<Credits portfolioUrl="https://example.com/" />);
+    for (const link of screen.getAllByRole("link")) expect(link.className).toContain("text-link");
+  });
+
+  test("server render: static text without data, FIRMS without a satellite", () => {
+    const html = renderToString(<Credits />);
+    expect(html).toContain('id="credits"');
+    expect(html).toContain("Not for emergency use. Data may be delayed.");
+    expect(html).toContain("NASA FIRMS");
+    expect(html).not.toContain("VIIRS NOAA");
+  });
+});
+
+describe("satellite from the same /api/fires poll as the hero", () => {
+  test("NASA FIRMS (VIIRS NOAA-20) after load, one /api/fires request for the whole page", async () => {
+    const fetchMock = stubApi(() => fires("VIIRS_NOAA20_NRT"));
+    render(<Home />);
+    const firms = screen.getByRole("heading", { level: 3, name: "NASA FIRMS" });
+    await settle();
+    expect(firms.textContent).toBe("NASA FIRMS (VIIRS NOAA-20)");
+    const firesCalls = fetchMock.mock.calls.filter(([url]) => url.includes("/api/fires"));
+    expect(firesCalls).toHaveLength(1);
+  });
+
+  test("fires unavailable or no satellite field → plain NASA FIRMS, no guess", async () => {
+    stubApi(() => Response.json({ error: "fires_unavailable" }, { status: 502 }));
+    render(<Home />);
+    await settle();
+    expect(screen.getByRole("heading", { level: 3, name: "NASA FIRMS" }).textContent).toBe("NASA FIRMS");
+    cleanup();
+
+    stubApi(() => fires());
+    render(<Home />);
+    await settle();
+    expect(screen.getByRole("heading", { level: 3, name: "NASA FIRMS" }).textContent).toBe("NASA FIRMS");
+  });
+
+  test("the hero credit line stays short: NASA FIRMS without a satellite", async () => {
+    stubApi(() => fires("VIIRS_NOAA20_NRT"));
+    render(<Home />);
+    await settle();
+    expect(screen.getByRole("link", { name: "Data: USGS · NASA FIRMS · Imagery: NASA" })).toBeTruthy();
+  });
+});
