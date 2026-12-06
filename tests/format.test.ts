@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { formatCounter, formatLayerCounter, timeAgo } from "../lib/format";
+import { FIRE_CAP_NOTE, firesCapped, formatCounter, formatFireCount, formatLayerCounter, timeAgo } from "../lib/format";
 
 describe("formatCounter", () => {
   test("en-US grouping and plurals", () => {
@@ -12,6 +12,28 @@ describe("formatCounter", () => {
 
   test("zero", () => {
     expect(formatCounter(0, 0)).toBe("0 fires · 0 quakes in the last 24h");
+  });
+});
+
+describe("fire cap (MAX_FIRES = 4000 by fire power)", () => {
+  test("below the cap: exactly as v1", () => {
+    expect(formatCounter(3999, 37)).toBe("3,999 fires · 37 quakes in the last 24h");
+    expect(formatLayerCounter(3999, "fire")).toBe("3,999 fires in the last 24h");
+    expect(formatFireCount(3999)).toBe("3,999");
+    expect(firesCapped(3999)).toBe(false);
+  });
+
+  test("at or above the cap: 4,000+", () => {
+    expect(formatCounter(4000, 37)).toBe("4,000+ fires · 37 quakes in the last 24h");
+    expect(formatCounter(4001, 1)).toBe("4,000+ fires · 1 quake in the last 24h");
+    expect(formatLayerCounter(4000, "fire")).toBe("4,000+ fires in the last 24h");
+    expect(formatLayerCounter(4001, "fire")).toBe("4,000+ fires in the last 24h");
+    expect(formatFireCount(4000)).toBe("4,000+");
+    expect(firesCapped(4000)).toBe(true);
+  });
+
+  test("the note names the cap", () => {
+    expect(FIRE_CAP_NOTE).toBe("top 4,000 by fire power");
   });
 });
 

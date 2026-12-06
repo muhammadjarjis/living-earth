@@ -262,6 +262,20 @@ describe("Explore section", () => {
     expect(mocks.handle.zoomBy.mock.calls).toEqual([[0.8], [1.25]]);
   });
 
+  test("fires at the API cap: toggle shows 4,000+, the status line names the cap, the toggle points to it", () => {
+    mocks.live = { quakes: ok(QUAKES), fires: ok(Array.from({ length: 4000 }, () => fire())) };
+    render(<Explore />);
+    const fires = toggle(/^Fires 4,000\+$/);
+    const note = document.getElementById(fires.getAttribute("aria-describedby")!);
+    expect(note?.textContent).toBe("Fires: top 4,000 by fire power");
+  });
+
+  test("fires below the cap: plain count, no note", () => {
+    render(<Explore />);
+    expect(toggle(/^Fires 3$/).hasAttribute("aria-describedby")).toBe(false);
+    expect(screen.queryByText(/top 4,000 by fire power/)).toBeNull();
+  });
+
   test("hint near the globe", () => {
     render(<Explore />);
     expect(screen.getByText(/Ctrl\/⌘ \+ scroll to zoom/)).toBeTruthy();

@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toggleLayer, type ExploreLayers } from "../../lib/explore";
+import { FIRE_CAP_NOTE, firesCapped } from "../../lib/format";
 import { FALLBACK_IMAGE } from "../../lib/textures";
 import type { Fire, Quake } from "../../lib/types";
 import { useRenderMode } from "../hero/useRenderMode";
@@ -16,6 +17,9 @@ import { ZoomButtons } from "./ZoomButtons";
 
 // WebGL is client-only; three.js stays in this lazily mounted chunk, never in the hero's.
 const ExploreGlobe = dynamic(() => import("./ExploreGlobe").then((m) => m.ExploreGlobe), { ssr: false });
+
+/** The status line's fire-cap note; the Fires toggle points to it (aria-describedby). */
+const FIRE_CAP_ID = "explore-fire-cap";
 
 /** Below the desktop layout the panel sits under the globe: bring it into view after a list pick. */
 const NARROW = "(max-width: 1023.98px)";
@@ -114,10 +118,13 @@ export function Explore() {
 
   const quakesUnavailable = quakes.status === "unavailable";
   const firesUnavailable = fires.status === "unavailable";
+  // The API's count, not the globe's lower client cap: at MAX_FIRES the toggle says "4,000+".
+  const fireCap = fires.data !== null && firesCapped(fireItems.length);
   const statusParts = [
-    quakesUnavailable && "Live quake data unavailable",
-    firesUnavailable && "Live fire data unavailable",
-  ].filter((s): s is string => Boolean(s));
+    quakesUnavailable && { text: "Live quake data unavailable" },
+    firesUnavailable && { text: "Live fire data unavailable" },
+    fireCap && { text: `Fires: ${FIRE_CAP_NOTE}`, id: FIRE_CAP_ID },
+  ].filter((s): s is { text: string; id?: string } => Boolean(s));
 
   return (
     <section
@@ -145,7 +152,11 @@ export function Explore() {
             onToggle={onToggle}
             info={{
               quakes: { count: quakes.data ? quakeItems.length : null, unavailable: quakesUnavailable },
-              fires: { count: fires.data ? fireItems.length : null, unavailable: firesUnavailable },
+              fires: {
+                count: fires.data ? fireItems.length : null,
+                unavailable: firesUnavailable,
+                describedBy: fireCap ? FIRE_CAP_ID : undefined,
+              },
             }}
           />
         </div>
@@ -184,9 +195,9 @@ export function Explore() {
             may wrap to two lines on a phone rather than run into the panel. */}
         <p className="explore-status min-h-5 text-sm leading-5 text-muted">
           {statusParts.map((s, i) => (
-            <span key={s}>
+            <span key={s.text}>
               {i > 0 && " · "}
-              <span>{s}</span>
+              <span id={s.id}>{s.text}</span>
             </span>
           ))}
         </p>

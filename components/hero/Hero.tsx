@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { formatCounter, formatLayerCounter, timeAgo } from "../../lib/format";
+import { FIRE_CAP_NOTE, firesCapped, formatCounter, formatLayerCounter, timeAgo } from "../../lib/format";
 import { largestQuake } from "../../lib/largest-quake";
 import { liveIndicator, type LiveState } from "../../lib/live-state";
 import type { Fire, Quake } from "../../lib/types";
@@ -117,6 +117,8 @@ export function Hero() {
   // a true count of 0 stays 0.
   const scaled = (n: number | undefined) => (n === undefined || n === 0 ? n : Math.max(1, Math.round(n * k)));
   const counter = hasCount ? counterText(scaled(qn), scaled(fn)) : null;
+  // The API's own count (not the globe's lower client cap): at MAX_FIRES it is "4,000+", with a note.
+  const capped = hasCount && fn !== undefined && firesCapped(fn);
   const counting = hasCount && k < 1;
 
   const indicator = liveIndicator(quakes, fires, now);
@@ -303,13 +305,20 @@ export function Hero() {
                       ) : (
                         counter
                       )}
+                      {/* Spoken with the count; the visible note is on the age line (no extra line, CLS). */}
+                      {capped && <span className="sr-only"> ({FIRE_CAP_NOTE})</span>}
                     </p>
                   )}
                   {!settled && <p>Loading live data…</p>}
                   {quakes.status === "unavailable" && <p>Live quake data unavailable</p>}
                   {fires.status === "unavailable" && <p>Live fire data unavailable</p>}
                 </div>
-                {age && <p className="text-sm leading-[1.5] text-muted">{age}</p>}
+                {age && (
+                  <p className="text-sm leading-[1.5] text-muted">
+                    {age}
+                    {capped && <span aria-hidden="true"> · {FIRE_CAP_NOTE}</span>}
+                  </p>
+                )}
               </div>
 
               {/* Its two lines are reserved before the data arrives (CLS); desktop with a globe

@@ -109,6 +109,41 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe("Hero: the fire count is capped by the API (MAX_FIRES)", () => {
+  const MANY = Array.from({ length: 4000 }, () => fire);
+  const NOTE = "top 4,000 by fire power";
+
+  test("at the cap: 4,000+, the note on the age line, and the counter's text names it", () => {
+    mocks.fires = layer(MANY, "ok", 5);
+    renderHero();
+    const counter = screen.getByTestId("counter-region");
+    expect(counter.textContent).toContain("4,000+ fires · 2 quakes in the last 24h");
+    expect(counter.textContent).toContain(`(${NOTE})`);
+    expect(screen.getByText(/^updated 5 min ago/).textContent).toBe(`updated 5 min ago · ${NOTE}`);
+  });
+
+  test("the note adds no line: it sits in the age line, inside the reserved status block", () => {
+    mocks.fires = layer(MANY, "ok", 5);
+    renderHero();
+    const block = screen.getByTestId("status-block");
+    expect(block.querySelectorAll("p")).toHaveLength(2); // counter + age, as below the cap
+  });
+
+  test("lite mode counts the API response, not the globe's own lower cap", () => {
+    mocks.mode = "lite";
+    mocks.fires = layer(MANY, "ok", 5);
+    renderHero();
+    expect(screen.getByTestId("counter-region").textContent).toContain("4,000+ fires");
+    expect(screen.getByTestId("counter-region").textContent).toContain(NOTE);
+  });
+
+  test("below the cap: no note", () => {
+    renderHero();
+    expect(screen.queryByText(new RegExp(NOTE))).toBeNull();
+    expect(screen.getByTestId("counter-region").textContent).not.toContain(NOTE);
+  });
+});
+
 describe("Hero: counter and status (DESIGN.md §8)", () => {
   test("both layers ok → formatCounter text, updated 5 min ago, ● LIVE", () => {
     renderHero();
@@ -188,7 +223,7 @@ describe("Hero: counter and status (DESIGN.md §8)", () => {
     mockReducedMotion(false);
     renderHero();
     const ghost = screen.getByTestId("counter-final");
-    expect(ghost.textContent).toBe("4,000 fires · 2 quakes in the last 24h");
+    expect(ghost.textContent).toBe("4,000+ fires · 2 quakes in the last 24h"); // at the cap (MAX_FIRES)
     expect(ghost.className).toMatch(/\binvisible\b/);
     expect(ghost.getAttribute("aria-hidden")).toBe("true");
     const region = screen.getByTestId("counter-region");
