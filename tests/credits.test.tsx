@@ -1,6 +1,6 @@
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
-import { afterEach, beforeEach, describe, expect, it, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 // No WebGL in jsdom: keep the hero in static mode so Home renders without a canvas.
 vi.mock("../components/hero/useRenderMode", () => ({ useRenderMode: () => "static" }));

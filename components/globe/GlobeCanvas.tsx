@@ -38,6 +38,8 @@ type Props = {
    * Keep it stable (useCallback): it is read each frame, not a reason to re-render.
    */
   onLargestQuakeScreen?: (p: ScreenPoint | null) => void;
+  /** Called once the textures are in and the canvas starts its 400 ms fade-in (the hero then drops its poster). */
+  onReady?: () => void;
 };
 
 export type ScreenPoint = { x: number; y: number; visible: boolean };
@@ -51,7 +53,7 @@ const subscribeReduced = (cb: () => void) => {
 const getReduced = () => window.matchMedia(REDUCED).matches;
 
 /** Client-only (WebGL). Task 8 loads it with next/dynamic and ssr: false. */
-export function GlobeCanvas({ mode, quakes, fires, paused = false, onLargestQuakeScreen }: Props) {
+export function GlobeCanvas({ mode, quakes, fires, paused = false, onLargestQuakeScreen, onReady: onReadyProp }: Props) {
   const reducedMotion = useSyncExternalStore(subscribeReduced, getReduced, () => false);
   const full = mode === "full";
   const animate = full && !paused && !reducedMotion;
@@ -71,7 +73,15 @@ export function GlobeCanvas({ mode, quakes, fires, paused = false, onLargestQuak
   });
 
   const [ready, setReady] = useState(false);
-  const onReady = useCallback(() => setReady(true), []);
+  // Through a ref: Earth's texture load depends on this callback and must not run again.
+  const readyListener = useRef(onReadyProp);
+  useEffect(() => {
+    readyListener.current = onReadyProp;
+  });
+  const onReady = useCallback(() => {
+    setReady(true);
+    readyListener.current?.();
+  }, []);
 
   const layers = useMemo(() => {
     const recent = quakes.filter((q) => now - q.time < PULSE_MAX_AGE_MS);

@@ -13,6 +13,7 @@ type GlobeProps = {
   fires: Fire[];
   paused?: boolean;
   onLargestQuakeScreen?: (p: { x: number; y: number; visible: boolean } | null) => void;
+  onReady?: () => void;
 };
 
 const mocks = vi.hoisted(() => ({
@@ -258,15 +259,32 @@ describe("Hero: render modes", () => {
     expect(screen.queryByRole("button", { name: "Pause rotation" })).toBeNull();
   });
 
-  test("mode not known yet (server render) → dark placeholder, no globe, no image", () => {
+  test("mode not known yet (server render) → the still Earth poster in the globe box (LCP), no globe", () => {
     mocks.mode = null;
     mocks.quakes = { data: null, status: "loading" }; // as useLive returns on the server
     mocks.fires = { data: null, status: "loading" };
     const html = renderToString(<LiveDataProvider><Hero /></LiveDataProvider>);
     expect(html).toMatch(/Earth,.*right now\./);
     expect(html).toContain("Loading live data…");
-    expect(html).not.toContain("<img");
+    expect(html).toMatch(/data-rect="box" class="globe-box"><img[^>]*alt="Earth from space"/);
+    expect(html).toMatch(/<img[^>]*fetchPriority="high"/i);
+    expect(html).not.toMatch(/<img[^>]*loading="lazy"/);
     expect(html).not.toContain('data-testid="globe"');
+  });
+
+  test("full/lite → the poster stays under the canvas until the globe is ready, then goes after its 400 ms fade", async () => {
+    vi.useRealTimers();
+    renderHero();
+    expect(screen.getByAltText("Earth from space")).toBeTruthy();
+    expect(screen.getByTestId("globe")).toBeTruthy();
+    // Poster first, canvas after it: the canvas paints on top.
+    const box = screen.getByTestId("globe").parentElement!;
+    expect(box.firstElementChild?.tagName).toBe("IMG");
+    await new Promise((r) => setTimeout(r, 450));
+    expect(screen.getByAltText("Earth from space")).toBeTruthy(); // not ready → still there
+    act(() => mocks.globe?.onReady?.());
+    expect(screen.getByAltText("Earth from space")).toBeTruthy(); // canvas still fading in
+    await vi.waitFor(() => expect(screen.queryByAltText("Earth from space")).toBeNull(), { timeout: 1000 });
   });
 });
 

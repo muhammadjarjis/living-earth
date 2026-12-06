@@ -16,6 +16,8 @@ import { useRenderMode } from "./useRenderMode";
 const GlobeCanvas = dynamic(() => import("../globe/GlobeCanvas").then((m) => m.GlobeCanvas), { ssr: false });
 
 const COUNT_UP_MS = 800;
+/** GlobeCanvas's fade-in; the poster under it goes after this. */
+const GLOBE_FADE_MS = 400;
 /** The callout label keeps this far from the hero's edges (the hero clips its overflow). */
 const LABEL_EDGE_PX = 8;
 
@@ -153,6 +155,16 @@ export function Hero() {
 
   const globe = mode === "full" || mode === "lite";
 
+  // The poster stays under the canvas until the canvas has faded in over it.
+  const [globeReady, setGlobeReady] = useState(false);
+  const [globeShown, setGlobeShown] = useState(false);
+  const onGlobeReady = useCallback(() => setGlobeReady(true), []);
+  useEffect(() => {
+    if (!globeReady) return;
+    const id = setTimeout(() => setGlobeShown(true), GLOBE_FADE_MS);
+    return () => clearTimeout(id);
+  }, [globeReady]);
+
   return (
     <section
       ref={sectionRef}
@@ -160,6 +172,8 @@ export function Hero() {
       className="relative isolate min-h-[max(100svh,640px)] overflow-hidden bg-background"
     >
       <div ref={globeBoxRef} data-rect="box" className="globe-box">
+        {/* From the server render on: the box is never empty and the poster is the LCP element. */}
+        {!(globe && globeShown) && <StaticEarth />}
         {globe && (
           <GlobeCanvas
             mode={mode}
@@ -167,9 +181,9 @@ export function Hero() {
             fires={fireItems}
             paused={paused}
             onLargestQuakeScreen={onLargestQuakeScreen}
+            onReady={onGlobeReady}
           />
         )}
-        {mode === "static" && <StaticEarth />}
         {globe && (
           <div
             ref={labelRef}
