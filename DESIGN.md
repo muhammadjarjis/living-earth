@@ -1,6 +1,7 @@
 # Living Earth — DESIGN.md
 
-Direction **A "Sunline"**, plus the **largest-quake callout** from direction C. Approved by Jack on 2026-12-05.
+Direction **A "Sunline"**, plus the **largest-quake callout** from direction C.
+Status: approved direction (Sunline), 2026-12-05.
 Used by Task 7 (globe), Task 8 (hero and fallbacks) and Task 9 (credits).
 
 ## 1. Concept
@@ -67,7 +68,9 @@ Never below 12 px. No other fonts.
 
 ## 4. Layout
 
-Hero is `min-height: 100svh` (at least 640 px). Globe canvas is full-bleed behind the text.
+Hero is `min-height: 100svh` (at least 640 px). The globe canvas sits behind the text in a square box
+sized to the globe (box = diameter / 0.82, see `.globe-box` in `app/globals.css`), not full-bleed: stars
+show only inside that box.
 Text is real DOM, never drawn in the canvas.
 
 Desktop (≥ 1024 px): text column on the left (left padding `clamp(24px, 5vw, 80px)`, max 34rem);
@@ -206,6 +209,9 @@ durations 200 / 400 / 800 / 1600 ms. Animate only opacity and transform in the D
   ≤ 30 min old. When exactly one layer is, `● LIVE · quakes only` / `● LIVE · fires only`. Otherwise
   `○ DELAYED` in `--muted`; `○ LOADING` before the first answer. Never show stale data as live.
 - Status with one layer fresh and the other stale names both: `quakes updated 5 min ago · fires (last update 2 h ago)`.
+- Data age behind the indicator: server data cache 10 min (stale-while-revalidate) + CDN `s-maxage=300`,
+  so with steady traffic a visitor gets data ≤ ~20 min old, under the 30-min LIVE limit. After a long
+  idle period the first answer can be older; its real `fetchedAt` then shows `○ DELAYED` and the true age.
 - Static mode: `public/fallback/earth.webp` (alt `Earth from space`) with the same text, counter
   and callout text.
 
@@ -231,7 +237,10 @@ durations 200 / 400 / 800 / 1600 ms. Animate only opacity and transform in the D
 ## 10. Credits (Task 9)
 
 Credit by name only, no logos. Hero line: `Data: USGS · NASA FIRMS · Imagery: NASA`, linking to
-`#credits`. Footer texture credits use the lines in `public/textures/CREDITS.md`
+`#credits`; it stays short, with no satellite name. The credits section (`id="credits"`) names the
+satellite only from the `satellite` field of the live `/api/fires` response, e.g.
+`NASA FIRMS (VIIRS NOAA-20)` (never hard-coded; plain `NASA FIRMS` before data or when fires are
+unavailable). It reads the page's one live poll (shared with the hero), not a second request. Footer texture credits use the lines in `public/textures/CREDITS.md`
 ("NASA Earth Observatory" for Blue Marble; "NASA Earth Observatory images by Joshua Stevens, using
 Suomi NPP VIIRS data from Miguel Román, NASA GSFC" for Black Marble). Font licences: OFL, files in
 `app/fonts/`.
