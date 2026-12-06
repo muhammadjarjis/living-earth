@@ -1,12 +1,18 @@
-import { CREDITS } from "../../lib/credits";
+import { CREDITS, type Credit } from "../../lib/credits";
 import { PORTFOLIO_URL, REPO_URL, httpsUrlOrNull } from "../../lib/site";
 import { FiresSatellite } from "./FiresSatellite";
 
 /**
  * Data & credits (DESIGN.md §10). Static server-rendered text; only the FIRMS satellite name comes
- * from the live data. Credit by name only, no logos.
+ * from the live data. Credit by name only, no logos. `credits` is for tests.
  */
-export function Credits({ portfolioUrl = PORTFOLIO_URL }: { portfolioUrl?: string }) {
+export function Credits({
+  portfolioUrl = PORTFOLIO_URL,
+  credits = CREDITS,
+}: {
+  portfolioUrl?: string;
+  credits?: Credit[];
+}) {
   const portfolio = httpsUrlOrNull(portfolioUrl);
   return (
     <section
@@ -21,7 +27,7 @@ export function Credits({ portfolioUrl = PORTFOLIO_URL }: { portfolioUrl?: strin
         <p className="mt-4 text-base leading-[1.6] text-foreground">Not for emergency use. Data may be delayed.</p>
 
         <ul className="mt-10 flex flex-col gap-10">
-          {CREDITS.map((c) => (
+          {credits.map((c) => (
             <li key={c.name}>
               <h3 className="font-mono text-base leading-[1.4] font-medium text-foreground">
                 {c.name}
@@ -34,6 +40,15 @@ export function Credits({ portfolioUrl = PORTFOLIO_URL }: { portfolioUrl?: strin
                   Credit: {line}
                 </p>
               ))}
+              {c.fetchedAt && <p className="mt-2 text-sm leading-[1.6] text-muted">Data fetched: {c.fetchedAt}</p>}
+              {c.doi && (
+                <p className="mt-2 text-sm leading-[1.6] break-words text-muted">
+                  {"DOI: "}
+                  <a href={`https://doi.org/${c.doi}`} className="text-link">
+                    {c.doi}
+                  </a>
+                </p>
+              )}
               <p className="mt-1 flex flex-wrap gap-x-6 text-sm leading-[1.6] text-muted">
                 <a href={c.url} className="text-link">
                   {c.urlLabel ?? c.name}

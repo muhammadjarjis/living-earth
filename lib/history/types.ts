@@ -15,3 +15,16 @@ export type SourceMeta = {
   citation: string;
   fetchedAt: string;
 };
+
+/**
+ * public/data/co2.json. `t` = decimal year, `ppm` = monthly mean, `trend` = de-seasonalised (all
+ * equal length). `siteChange`: months measured at Maunakea after the Mauna Loa eruption, with the
+ * source's own note.
+ */
+export type Co2Data = {
+  t: number[];
+  ppm: number[];
+  trend: number[];
+  siteChange: { from: number; to: number; note: string };
+  latest: { t: number; ppm: number };
+};

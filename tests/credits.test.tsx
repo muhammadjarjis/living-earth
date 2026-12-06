@@ -9,6 +9,7 @@ import Home from "../app/page";
 import { Credits } from "../components/credits/Credits";
 import { CREDITS, formatSatellite, satelliteOf } from "../lib/credits";
 import { PORTFOLIO_URL, REPO_URL, httpsUrlOrNull } from "../lib/site";
+import SOURCES from "../public/data/sources.json";
 
 const NOW = Date.UTC(2026, 11, 6, 12, 0);
 const fires = (satellite?: unknown) =>
@@ -42,8 +43,17 @@ afterEach(() => {
 });
 
 describe("CREDITS", () => {
-  test("exactly the three v1 sources, by name only", () => {
-    expect(CREDITS.map((c) => c.name)).toEqual(["USGS", "NASA FIRMS", "NASA"]);
+  test("the v1 sources, then the historical ones, by name only", () => {
+    expect(CREDITS.map((c) => c.name)).toEqual(["USGS", "NASA FIRMS", "NASA", "NOAA Global Monitoring Laboratory"]);
+  });
+
+  test("NOAA CO2 credit: licence and credit line, fetchedAt equal to sources.json", () => {
+    const noaa = CREDITS.find((c) => c.name === "NOAA Global Monitoring Laboratory");
+    expect(noaa?.licence.trim()).not.toBe("");
+    expect(noaa?.creditLines?.length).toBeGreaterThan(0);
+    expect(noaa?.fetchedAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(noaa?.fetchedAt).toBe(SOURCES["noaa-co2"].fetchedAt);
+    expect(noaa?.doi).toBeNull();
   });
 
   test("every entry has a non-empty https url and licence", () => {
@@ -97,6 +107,24 @@ describe("Credits section", () => {
     expect(within(section).getByRole("link", { name: /source code on GitHub/i }).getAttribute("href")).toBe(REPO_URL);
     expect(REPO_URL).toBe("https://github.com/muhammadjarjis/living-earth");
     expect(within(section).getByText(/Non-commercial/)).toBeTruthy();
+  });
+
+  test("a credit with fetchedAt shows 'Data fetched: <date>'; v1 credits show none", () => {
+    render(<Credits />);
+    const date = SOURCES["noaa-co2"].fetchedAt;
+    const noaa = screen.getByRole("heading", { level: 3, name: "NOAA Global Monitoring Laboratory" }).closest("li")!;
+    expect(within(noaa).getByText(`Data fetched: ${date}`)).toBeTruthy();
+    expect(within(noaa).queryByText(/^DOI:/)).toBeNull(); // doi null → no line
+    const usgs = screen.getByRole("heading", { level: 3, name: "USGS" }).closest("li")!;
+    expect(within(usgs).queryByText(/Data fetched/)).toBeNull();
+  });
+
+  test("a DOI renders as a doi.org link", () => {
+    const html = renderToString(
+      <Credits credits={[{ name: "X", what: "x", url: "https://example.org/", licence: "l", doi: "10.1000/xyz" }]} />,
+    );
+    expect(html).toContain('href="https://doi.org/10.1000/xyz"');
+    expect(html).toContain("DOI: <a");
   });
 
   test("portfolio link, labelled LinkedIn, rendered when a valid https URL is set", () => {

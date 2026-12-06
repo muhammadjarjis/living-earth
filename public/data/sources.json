@@ -1,1 +1,12 @@
-{}
+{
+  "noaa-co2": {
+    "name": "NOAA Global Monitoring Laboratory",
+    "dataset": "Monthly mean CO2 at Mauna Loa Observatory (co2_mm_mlo.txt)",
+    "url": "https://gml.noaa.gov/webdata/ccgg/trends/co2/co2_mm_mlo.txt",
+    "version": "File Creation: Thu Nov 19 14:14:34 2026",
+    "doi": null,
+    "licence": "These data are made freely available to the public and the scientific community in the belief that their wide dissemination will lead to greater understanding and new scientific insights.",
+    "citation": "Dr. Xin Lan, NOAA/GML (gml.noaa.gov/ccgg/trends/) and Dr. Ralph Keeling, Scripps Institution of Oceanography (scrippsco2.ucsd.edu/).",
+    "fetchedAt": "2026-12-06"
+  }
+}

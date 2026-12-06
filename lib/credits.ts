@@ -3,7 +3,8 @@ import type { Fire, LiveResponse } from "./types";
 /**
  * One data source in the credits. `name` is the credit name exactly as required (no logos).
  * Optional: `creditLines` (wording the source asks for, quoted), `sources` (pages the licence
- * wording comes from), `urlLabel` (link text for `url`).
+ * wording comes from), `urlLabel` (link text for `url`). Historical datasets add `fetchedAt`
+ * (YYYY-MM-DD, equal to public/data/sources.json, tested) and `doi` (null when the source has none).
  */
 export type Credit = {
   name: string;
@@ -13,6 +14,8 @@ export type Credit = {
   urlLabel?: string;
   creditLines?: string[];
   sources?: { label: string; url: string }[];
+  fetchedAt?: string;
+  doi?: string | null;
 };
 
 // Licence wording paraphrases or quotes the linked official pages (read 2026-12-06).
@@ -65,6 +68,22 @@ export const CREDITS: Credit[] = [
       },
       { label: "NASA: Images and media guidelines", url: "https://www.nasa.gov/nasa-brand-center/images-and-media/" },
     ],
+  },
+  // Historical data (v2b). Licence and credit wording copied from the data file's header and the
+  // GML data page; `fetchedAt` must match public/data/sources.json (refresh both together).
+  {
+    name: "NOAA Global Monitoring Laboratory",
+    what: "Monthly mean CO₂ at Mauna Loa, 1958 to now (December 2022 to July 2023 measured at Maunakea after the Mauna Loa eruption).",
+    url: "https://gml.noaa.gov/ccgg/trends/",
+    urlLabel: "NOAA GML: Trends in atmospheric CO₂",
+    licence:
+      "These data are made freely available to the public and the scientific community in the belief that their wide dissemination will lead to greater understanding and new scientific insights.",
+    creditLines: [
+      "Dr. Xin Lan, NOAA/GML (gml.noaa.gov/ccgg/trends/) and Dr. Ralph Keeling, Scripps Institution of Oceanography (scrippsco2.ucsd.edu/).",
+    ],
+    sources: [{ label: "NOAA GML: Mauna Loa CO₂ data", url: "https://gml.noaa.gov/ccgg/trends/data.html" }],
+    fetchedAt: "2026-12-06",
+    doi: null,
   },
 ];
 
