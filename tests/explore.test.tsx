@@ -233,6 +233,28 @@ describe("Explore section", () => {
     expect(rows[0].getAttribute("aria-current")).toBe("true");
   });
 
+  test("QuakeList with the quake layer off turns it on, then selects and flies there", () => {
+    render(<Explore />);
+    fireEvent.click(toggle(/^Earthquakes/));
+    expect(toggle(/^Earthquakes/).getAttribute("aria-pressed")).toBe("false");
+    const list = screen.getByRole("list", { name: "Largest earthquakes" });
+    fireEvent.click(within(list).getAllByRole("button")[1]); // QUAKES[0], M 5.4 (second largest)
+    expect(toggle(/^Earthquakes/).getAttribute("aria-pressed")).toBe("true");
+    expect(mocks.globe?.layers).toEqual({ quakes: true, fires: true });
+    expect(mocks.globe?.selected).toEqual({ kind: "quake", index: 0 });
+    expect(within(panel()).getByText(describeQuake(QUAKES[0], NOW).title)).toBeTruthy();
+    expect(mocks.handle.flyTo).toHaveBeenCalledWith(QUAKES[0].lat, QUAKES[0].lon);
+  });
+
+  test("the hint sticks with the globe box (one sticky block), so the canvas never covers it", () => {
+    render(<Explore />);
+    const sticky = screen.getByTestId("globe").closest(".explore-sticky");
+    expect(sticky).toBeTruthy();
+    expect(sticky!.contains(screen.getByText(/Ctrl\/⌘ \+ scroll to zoom/))).toBe(true);
+    // The hint comes after the box in the block (12 px under it, DESIGN.md §12).
+    expect(sticky!.lastElementChild!.textContent).toContain("Drag to rotate");
+  });
+
   test("zoom buttons call zoomBy(0.8) / zoomBy(1.25)", () => {
     render(<Explore />);
     fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));

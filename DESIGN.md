@@ -285,8 +285,8 @@ Section padding: inline `clamp(24px, 5vw, 80px)` (as `.hero-pad`); block 6rem (�
 
 **Desktop ≥ 1024 px** — grid `minmax(0, 1fr) 24rem`, column gap `clamp(24px, 3vw, 48px)`,
 `align-items: start`.
-- Left: globe box, square, side `min(80svh, 760px, 100%)`, `position: sticky; top: 2rem`,
-  centred in its column. Zoom pill inside the box, bottom-right, inset 16 px. Hint 12 px under the
+- Left: globe box, square, side `min(80svh, 760px, 100%)`, sticky together with its hint as one
+  block (`position: sticky; top: 2rem`, so the box never slides over the hint), centred in its column. Zoom pill inside the box, bottom-right, inset 16 px. Hint 12 px under the
   box, left-aligned.
 - Right column, **fixed heights**, so the row is always 912 px tall:
 

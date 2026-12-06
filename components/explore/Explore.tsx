@@ -102,7 +102,9 @@ export function Explore() {
     if (current && !next[current.kind === "quake" ? "quakes" : "fires"]) setPicked(null);
   };
 
+  // The list is the keyboard path to every quake: picking one with the quake layer off turns it on.
   const onActivate = (q: Quake) => {
+    if (!layers.quakes) setLayers({ ...layers, quakes: true });
     setPicked({ kind: "quake", item: q });
     globeRef.current?.flyTo(q.lat, q.lon);
     if (media(NARROW)) {
@@ -149,30 +151,33 @@ export function Explore() {
         </div>
 
         <div className="explore-stage">
-          <div className="explore-globe-box">
+          {/* Box and hint stick together on desktop: a sticky box alone slides over the hint. */}
+          <div className="explore-sticky">
+            <div className="explore-globe-box">
+              {globe && (
+                <ExploreGlobe
+                  ref={globeRef}
+                  mode={mode}
+                  quakes={quakeItems}
+                  fires={fireItems}
+                  layers={layers}
+                  selected={selected}
+                  onSelect={onSelect}
+                  onError={onGlobeError}
+                />
+              )}
+              {mode === "static" && (
+                <Image src={FALLBACK_IMAGE} alt="" fill sizes="(min-width: 1024px) 60vw, 100vw" className="object-contain" />
+              )}
+              {globe && <ZoomButtons onZoom={(f) => globeRef.current?.zoomBy(f)} />}
+            </div>
             {globe && (
-              <ExploreGlobe
-                ref={globeRef}
-                mode={mode}
-                quakes={quakeItems}
-                fires={fireItems}
-                layers={layers}
-                selected={selected}
-                onSelect={onSelect}
-                onError={onGlobeError}
-              />
+              <p className="mt-4 text-sm leading-[1.5] text-muted lg:mt-3">
+                <span className="pointer-coarse:hidden">Drag to rotate · Ctrl/⌘ + scroll to zoom</span>
+                <span className="hidden pointer-coarse:inline">Drag to rotate · pinch to zoom</span>
+              </p>
             )}
-            {mode === "static" && (
-              <Image src={FALLBACK_IMAGE} alt="" fill sizes="(min-width: 1024px) 60vw, 100vw" className="object-contain" />
-            )}
-            {globe && <ZoomButtons onZoom={(f) => globeRef.current?.zoomBy(f)} />}
           </div>
-          {globe && (
-            <p className="mt-4 text-sm leading-[1.5] text-muted lg:mt-3">
-              <span className="pointer-coarse:hidden">Drag to rotate · Ctrl/⌘ + scroll to zoom</span>
-              <span className="hidden pointer-coarse:inline">Drag to rotate · pinch to zoom</span>
-            </p>
-          )}
         </div>
 
         {/* Reserved even when empty, so a feed failing later moves nothing (CLS); both feeds down

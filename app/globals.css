@@ -162,9 +162,12 @@ body {
     align-self: stretch;
     margin-top: 0;
   }
-  .explore-globe-box {
+  /* Box and hint stick as one block, so the hint stays 12 px under the box, never under the canvas. */
+  .explore-sticky {
     position: sticky;
     top: 2rem;
+  }
+  .explore-globe-box {
     width: min(80svh, 760px, 100%);
   }
   .explore-status {
