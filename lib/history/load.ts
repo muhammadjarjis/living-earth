@@ -2,7 +2,7 @@ import type { Co2Data, ForestData, IceData, TemperatureMeta } from "./types";
 
 export type HistoryKey = "co2" | "forest" | "temperature" | "ice";
 export type TemperatureHistory = { meta: TemperatureMeta; cells: Uint8Array };
-type Loaded = { co2: Co2Data; forest: ForestData; ice: IceData; temperature: TemperatureHistory };
+export type Loaded = { co2: Co2Data; forest: ForestData; ice: IceData; temperature: TemperatureHistory };
 
 const CELLS_PER_DECADE = 180 * 90;
 

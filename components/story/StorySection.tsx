@@ -1,13 +1,29 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { loadHistory } from "../../lib/history/load";
 import { CHAPTERS } from "../../lib/story/chapters";
+import {
+  CHAPTER_DATA,
+  chapterCopy,
+  type StoryData,
+} from "../../lib/story/copy";
+import { temperatureCopy } from "../../lib/story/temperature";
 import { useRenderMode } from "../hero/useRenderMode";
 import { useStoryProgress } from "./useStoryProgress";
 
 // WebGL is client-only; three.js and GSAP stay in this lazily mounted chunk, never in the hero's.
-const StoryStage = dynamic(() => import("./StoryStage").then((m) => m.StoryStage), { ssr: false });
+const StoryStage = dynamic(
+  () => import("./StoryStage").then((m) => m.StoryStage),
+  { ssr: false },
+);
 
 const REDUCED = "(prefers-reduced-motion: reduce)";
 const subscribeReduced = (cb: () => void) => {
@@ -16,7 +32,8 @@ const subscribeReduced = (cb: () => void) => {
   mq.addEventListener?.("change", cb);
   return () => mq.removeEventListener?.("change", cb);
 };
-const getReduced = () => typeof window.matchMedia === "function" && window.matchMedia(REDUCED).matches;
+const getReduced = () =>
+  typeof window.matchMedia === "function" && window.matchMedia(REDUCED).matches;
 
 /** DESIGN.md §13, option A "Margin notes": chapter text left, sticky globe right (on top below 1024 px). */
 export function StorySection() {
@@ -25,16 +42,38 @@ export function StorySection() {
   const detected = useRenderMode();
   const mode = stageFailed ? "static" : detected;
   const globe = mode === "full" || mode === "lite";
-  const reducedMotion = useSyncExternalStore(subscribeReduced, getReduced, () => false);
+  const reducedMotion = useSyncExternalStore(
+    subscribeReduced,
+    getReduced,
+    () => false,
+  );
 
   const sectionRef = useRef<HTMLElement>(null);
   const chapterRefs = useRef<(HTMLElement | null)[]>([]);
-  const { progress, active } = useStoryProgress(sectionRef, chapterRefs, { enabled: globe && !reducedMotion });
+  const { progress, active } = useStoryProgress(sectionRef, chapterRefs, {
+    enabled: globe && !reducedMotion,
+  });
+  const { data, failed } = useChapterData(active);
+  const [decade, setDecade] = useState(0);
+  const temperature =
+    data.temperature && temperatureCopy(data.temperature.meta);
+  const decadeShown =
+    reducedMotion && data.temperature
+      ? data.temperature.meta.decades.length - 1
+      : decade;
 
   return (
-    <section ref={sectionRef} id="story" aria-labelledby="story-title" className="story hero-pad">
+    <section
+      ref={sectionRef}
+      id="story"
+      aria-labelledby="story-title"
+      className="story hero-pad"
+    >
       <div className="story-head">
-        <h2 id="story-title" className="font-display text-[clamp(2.25rem,2.5vw+1.25rem,3.5rem)] leading-none font-normal">
+        <h2
+          id="story-title"
+          className="font-display text-[clamp(2.25rem,2.5vw+1.25rem,3.5rem)] leading-none font-normal"
+        >
           How we got here
         </h2>
         <p className="mt-3 max-w-[60ch] text-base leading-[1.6] text-muted">
@@ -50,40 +89,131 @@ export function StorySection() {
                 progress={progress}
                 active={active}
                 reducedMotion={reducedMotion}
+                data={data}
+                onDecade={setDecade}
                 onError={onStageError}
               />
             </div>
+            {temperature && active === 0 && (
+              <p
+                data-testid="story-decade"
+                aria-live="off"
+                className="story-decade font-mono text-base font-medium"
+              >
+                {temperature.decadeLabel(decadeShown)}
+              </p>
+            )}
           </div>
         )}
         <div className="story-chapters">
-          {CHAPTERS.map((c, i) => (
-            <article
-              key={c.id}
-              ref={(el) => {
-                chapterRefs.current[i] = el;
-              }}
-              aria-labelledby={`story-${c.id}`}
-              className="story-chapter"
-            >
-              <div className="story-text">
-                <p className="font-mono text-xs font-medium tracking-[0.14em] text-muted uppercase">{c.kicker}</p>
-                <h3
-                  id={`story-${c.id}`}
-                  className="mt-3 font-display text-[clamp(1.75rem,1.5vw+1.25rem,2.5rem)] leading-[1.05] font-normal"
-                >
-                  {c.title}
-                </h3>
-                {c.paragraphs.map((p) => (
-                  <p key={p} className="mt-4 max-w-[34rem] text-base leading-[1.6]">
-                    {p}
+          {CHAPTERS.map((c, i) => {
+            const copy = chapterCopy(c, data);
+            return (
+              <article
+                key={c.id}
+                ref={(el) => {
+                  chapterRefs.current[i] = el;
+                }}
+                aria-labelledby={`story-${c.id}`}
+                className="story-chapter"
+              >
+                <div className="story-text">
+                  <p className="font-mono text-xs font-medium tracking-[0.14em] text-muted uppercase">
+                    {c.kicker}
                   </p>
-                ))}
-                <p className="mt-3 max-w-[34rem] text-sm leading-[1.5] text-muted">{c.note}</p>
-              </div>
-            </article>
-          ))}
+                  <h3
+                    id={`story-${c.id}`}
+                    className="mt-3 font-display text-[clamp(1.75rem,1.5vw+1.25rem,2.5rem)] leading-[1.05] font-normal"
+                  >
+                    {c.title}
+                  </h3>
+                  {copy ? (
+                    <>
+                      {copy.paragraphs.map((p) => (
+                        <p
+                          key={p}
+                          className="mt-4 max-w-[34rem] text-base leading-[1.6]"
+                        >
+                          {p}
+                        </p>
+                      ))}
+                      {c.id === "temperature" && <TemperatureLegend />}
+                      <p className="mt-3 max-w-[34rem] text-sm leading-[1.5] text-muted">
+                        {copy.note}
+                      </p>
+                    </>
+                  ) : (
+                    <p className="mt-4 max-w-[34rem] text-base leading-[1.6] text-muted">
+                      {failed.has(CHAPTER_DATA[c.id])
+                        ? "This chapter's data could not be loaded."
+                        : "Loading the record…"}
+                    </p>
+                  )}
+                </div>
+              </article>
+            );
+          })}
         </div>
       </div>
     </section>
+  );
+}
+
+/**
+ * Loads each chapter's data file once the reader is within one chapter of it (a prefetch); before the
+ * first scroll that is chapters 1–2. A failed file is remembered, not retried.
+ */
+function useChapterData(active: number) {
+  const [data, setData] = useState<StoryData>({});
+  const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set());
+  const started = useRef(new Set<string>());
+
+  useEffect(() => {
+    CHAPTERS.forEach((c, i) => {
+      const key = CHAPTER_DATA[c.id];
+      if (Math.abs(i - active) > 1 || started.current.has(key)) return;
+      started.current.add(key);
+      loadHistory(key).then(
+        (d) => setData((prev) => ({ ...prev, [key]: d })),
+        () => setFailed((prev) => new Set(prev).add(key)),
+      );
+    });
+  }, [active]);
+
+  return { data, failed };
+}
+
+const RAMP_STOPS = [
+  "#2C6BAC",
+  "#7AAFD8",
+  "#E9E4DA",
+  "#F4B36B",
+  "#E2703A",
+  "#B5332A",
+];
+
+/** DESIGN.md §13 temperature legend: the ramp, its ticks, and the "No data" swatch. */
+function TemperatureLegend() {
+  return (
+    <div
+      data-testid="temperature-legend"
+      className="mt-5 max-w-[20rem] font-mono text-xs text-muted"
+    >
+      <div
+        className="h-3 rounded-[2px]"
+        style={{
+          background: `linear-gradient(to right, ${RAMP_STOPS.join(", ")})`,
+        }}
+      />
+      <div className="mt-1 flex justify-between">
+        {["−2", "−1", "0", "+1", "+2", "+3 °C"].map((t) => (
+          <span key={t}>{t}</span>
+        ))}
+      </div>
+      <div className="mt-2 flex items-center gap-2">
+        <span className="size-3 border border-muted" />
+        <span>No data</span>
+      </div>
+    </div>
   );
 }

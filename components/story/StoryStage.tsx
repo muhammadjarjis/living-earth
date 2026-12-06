@@ -11,12 +11,18 @@ import { Atmosphere } from "../globe/Atmosphere";
 import { Earth } from "../globe/Earth";
 import { glFactory } from "../globe/renderer";
 import { Stars } from "../globe/Stars";
+import type { StoryData } from "../../lib/story/copy";
+import { TemperatureLayer } from "./layers/TemperatureLayer";
 
 type Props = {
   mode: Exclude<RenderMode, "static">;
   progress: RefObject<number>;
   active: number;
   reducedMotion: boolean;
+  /** History loaded so far; a chapter's layer appears once its data is here. */
+  data: StoryData;
+  /** The temperature layer's decade on show changed. */
+  onDecade?: (i: number) => void;
   onError?: () => void;
 };
 
@@ -32,7 +38,7 @@ const lightKey = (p: CameraPose) => `${Math.round(p.lat / 2)}:${Math.round(p.lon
 const IDLE_MS = 1000;
 
 /** Client-only (WebGL): load with next/dynamic and ssr: false. The camera follows the scroll (§13). */
-export function StoryStage({ mode, progress, active, reducedMotion, onError }: Props) {
+export function StoryStage({ mode, progress, active, reducedMotion, data, onDecade, onError }: Props) {
   const [smallScreen] = useState(() => window.matchMedia(SMALL_SCREEN).matches);
   const budget = globeBudget(mode, smallScreen);
   const [sun, setSun] = useState(() => lightFor(INTRO_POSE));
@@ -60,6 +66,15 @@ export function StoryStage({ mode, progress, active, reducedMotion, onError }: P
       >
         <Stars />
         <Earth mode={budget.textures} sun={sun} intro={false} onReady={onReady} />
+        {data.temperature && active <= 1 && (
+          <TemperatureLayer
+            data={data.temperature}
+            progress={progress}
+            active={active}
+            reducedMotion={reducedMotion}
+            onDecade={onDecade}
+          />
+        )}
         <Atmosphere sun={sun} />
         <CameraRig progress={progress} active={active} reducedMotion={reducedMotion} onLight={setSun} />
       </Canvas>
@@ -77,7 +92,7 @@ function CameraRig({
   active,
   reducedMotion,
   onLight,
-}: Omit<Props, "mode" | "onError"> & { onLight: (sun: [number, number, number]) => void }) {
+}: Pick<Props, "progress" | "active" | "reducedMotion"> & { onLight: (sun: [number, number, number]) => void }) {
   const camera = useThree((s) => s.camera);
   const invalidate = useThree((s) => s.invalidate);
   const setFrameloop = useThree((s) => s.setFrameloop);

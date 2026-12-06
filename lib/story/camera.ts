@@ -27,7 +27,10 @@ const smoothstep = (x: number) => x * x * (3 - 2 * x);
  * Camera pose for scroll progress 0..N (N = chapters): at rest on chapter i's pose, then in the last
  * `transition` share of chapter i an eased move to chapter i + 1's pose. Clamped outside 0..N.
  */
-export function poseAt(progress: number, chapters: Chapter[] = CHAPTERS, transition = 0.25): CameraPose {
+/** Share of each chapter (its end) in which the camera moves on to the next pose. */
+export const TRANSITION = 0.25;
+
+export function poseAt(progress: number, chapters: Chapter[] = CHAPTERS, transition = TRANSITION): CameraPose {
   const last = chapters.length - 1;
   if (!(progress > 0)) return chapters[0].pose;
   if (progress >= last) return chapters[last].pose;

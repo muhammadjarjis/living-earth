@@ -6,7 +6,14 @@ import type { RenderMode } from "../lib/types";
 const mocks = vi.hoisted(() => ({
   mode: "full" as RenderMode | null,
   reduced: false,
-  stage: null as null | { active: number; progress: { current: number }; reducedMotion: boolean },
+  stage: null as null | {
+    active: number;
+    progress: { current: number };
+    reducedMotion: boolean;
+    data: { temperature?: unknown };
+    onDecade?: (i: number) => void;
+  },
+  load: vi.fn(),
   create: vi.fn(),
   kill: vi.fn(),
   registerPlugin: vi.fn(),
@@ -21,10 +28,26 @@ vi.mock("next/dynamic", () => ({
       return <div data-testid="story-stage" />;
     },
 }));
+vi.mock("../lib/history/load", () => ({ loadHistory: mocks.load }));
 vi.mock("gsap", () => ({ gsap: { registerPlugin: mocks.registerPlugin }, default: { registerPlugin: mocks.registerPlugin } }));
 vi.mock("gsap/ScrollTrigger", () => ({ ScrollTrigger: { create: mocks.create } }));
 
 import { StorySection } from "../components/story/StorySection";
+
+const TEMP_META = {
+  decades: ["1880s", "1890s", "2020s (to 2026)"],
+  startYears: [1880, 1890, 2020],
+  width: 180,
+  height: 90,
+  cellDeg: 2,
+  baseline: "1951–1980",
+  scale: 0.1,
+  nodata: -128,
+  lastYear: 2026,
+  lastMonth: 10,
+  globalMeanC: [null, -0.25, 1.09],
+  file: "temperature.bin",
+};
 
 beforeEach(() => {
   mocks.mode = "full";
@@ -32,6 +55,9 @@ beforeEach(() => {
   mocks.stage = null;
   mocks.create.mockReset().mockImplementation(() => ({ kill: mocks.kill }));
   mocks.kill.mockReset();
+  mocks.load.mockReset().mockImplementation((key: string) =>
+    key === "temperature" ? Promise.resolve({ meta: TEMP_META, cells: new Uint8Array() }) : new Promise(() => {}),
+  );
   vi.stubGlobal(
     "matchMedia",
     vi.fn((q: string) => ({
@@ -105,5 +131,38 @@ describe("StorySection", () => {
     await flush();
     expect(mocks.create).not.toHaveBeenCalled();
     expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(4);
+  });
+
+  test("chapter 1: data loads on mount; its text shows the computed numbers, never a placeholder", async () => {
+    render(<StorySection />);
+    const chapter = document.querySelector("#story article")!;
+    expect(chapter.textContent).not.toContain("{");
+    await waitFor(() => expect(chapter.textContent).toContain("+1.1 °C"));
+    expect(mocks.load).toHaveBeenCalledWith("temperature");
+    expect(chapter.textContent).toContain("−0.3 °C");
+    expect(chapter.querySelector("[data-testid=temperature-legend]")!.textContent).toMatch(/−2.*\+3 °C.*No data/);
+    expect(chapter.textContent).not.toContain("{");
+    expect(mocks.stage!.data.temperature).toBeTruthy();
+  });
+
+  test("chapter 1: a failed load says so and gives the stage no layer data", async () => {
+    mocks.load.mockImplementation((key: string) =>
+      key === "temperature" ? Promise.reject(new Error("history_unavailable:temperature")) : new Promise(() => {}),
+    );
+    render(<StorySection />);
+    await screen.findByText("This chapter's data could not be loaded.");
+    expect(mocks.stage!.data.temperature).toBeUndefined();
+  });
+
+  test("decade counter follows the stage; reduced motion shows the last decade", async () => {
+    render(<StorySection />);
+    await waitFor(() => expect(mocks.stage!.data.temperature).toBeTruthy());
+    expect(screen.getByTestId("story-decade").textContent).toBe("1880s · no global mean");
+    act(() => mocks.stage!.onDecade!(1));
+    expect(screen.getByTestId("story-decade").textContent).toBe("1890s · −0.3 °C");
+    cleanup();
+    mocks.reduced = true;
+    render(<StorySection />);
+    await waitFor(() => expect(screen.getByTestId("story-decade").textContent).toBe("2020s (to 2026) · +1.1 °C"));
   });
 });
