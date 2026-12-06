@@ -99,6 +99,100 @@ body {
   outline-offset: 2px;
 }
 
+/* Explore (DESIGN.md §12, option A). --explore-min-h holds the lazily mounted section's room
+   (LazyMount and the section), so mounting it moves nothing. Calculated, not yet measured in a
+   browser: check at 375, 768 and 1280 px (CLS 0) and change the variable, not the content. */
+:root {
+  --explore-min-h: calc(100vw + 90rem);
+}
+@media (min-width: 768px) {
+  :root {
+    --explore-min-h: calc(min(100vw, 640px) + 90rem);
+  }
+}
+@media (min-width: 1024px) {
+  :root {
+    --explore-min-h: 80rem;
+  }
+}
+
+/* Mobile and tablet: one column — toggles, globe, hint, status, panel, list. */
+.explore-stage {
+  margin-top: 16px;
+}
+.explore-globe-box {
+  position: relative;
+  aspect-ratio: 1;
+  /* Full bleed: cancel the section's inline padding (.hero-pad). */
+  margin-inline: calc(-1 * clamp(24px, 5vw, 80px));
+  background: var(--background);
+}
+.explore-status {
+  margin-top: 16px;
+}
+.explore-list {
+  margin-top: 32px;
+}
+@media (min-width: 768px) {
+  .explore-globe-box {
+    width: min(100vw, 640px);
+    margin-inline: auto;
+  }
+  .explore-status,
+  .explore-panel,
+  .explore-list {
+    max-width: 40rem;
+  }
+}
+
+/* Desktop: globe left (sticky), fixed-height column right (toggles 44, status 20, panel 320, list). */
+@media (min-width: 1024px) {
+  .explore-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 24rem;
+    grid-template-rows: auto auto auto 1fr;
+    column-gap: clamp(24px, 3vw, 48px);
+    align-items: start;
+  }
+  .explore-toggles {
+    grid-area: 1 / 2;
+  }
+  .explore-stage {
+    grid-area: 1 / 1 / 5 / 2;
+    align-self: stretch;
+    margin-top: 0;
+  }
+  .explore-globe-box {
+    position: sticky;
+    top: 2rem;
+    width: min(80svh, 760px, 100%);
+  }
+  .explore-status {
+    grid-area: 2 / 2;
+    margin-top: 12px;
+  }
+  .explore-panel {
+    grid-area: 3 / 2;
+    margin-top: 20px;
+  }
+  .explore-list {
+    grid-area: 4 / 2;
+    margin-top: 24px;
+  }
+}
+
+/* Detail panel content swap: 200 ms fade; instant with reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .explore-fade {
+    animation: explore-fade 200ms var(--ease-out);
+  }
+}
+@keyframes explore-fade {
+  from {
+    opacity: 0;
+  }
+}
+
 /* Headline intro: rises 12 px and fades in (600 ms, from 100 ms; short so LCP is not held back).
    None with reduced motion. */
 @media (prefers-reduced-motion: no-preference) {
