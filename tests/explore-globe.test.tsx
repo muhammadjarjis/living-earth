@@ -7,7 +7,7 @@ import type { Fire, Quake } from "../lib/types";
 
 // No WebGL in jsdom: the canvas renders its children as plain components with a fake R3F state.
 const r3f = vi.hoisted(() => ({ state: {} as Record<string, unknown> }));
-const layersSeen = vi.hoisted(() => ({ props: [] as { points: GlobePoint[]; radius: number }[] }));
+const layersSeen = vi.hoisted(() => ({ props: [] as { points: GlobePoint[]; radius: number; pulse?: boolean }[] }));
 
 vi.mock("@react-three/fiber", () => ({
   Canvas: ({ children }: { children: React.ReactNode }) => <div data-testid="canvas">{children}</div>,
@@ -16,11 +16,17 @@ vi.mock("@react-three/fiber", () => ({
 }));
 vi.mock("@react-three/drei", () => ({ OrbitControls: () => null }));
 vi.mock("../components/globe/Earth", () => ({ Earth: () => null }));
-vi.mock("../components/globe/Atmosphere", () => ({ Atmosphere: () => null }));
+const sunSeen = vi.hoisted(() => ({ last: null as unknown }));
+vi.mock("../components/globe/Atmosphere", () => ({
+  Atmosphere: ({ sun }: { sun: unknown }) => {
+    sunSeen.last = sun;
+    return null;
+  },
+}));
 vi.mock("../components/globe/Stars", () => ({ Stars: () => null }));
 vi.mock("../components/globe/PointLayer", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../components/globe/PointLayer")>()),
-  PointLayer: (props: { points: GlobePoint[]; radius: number }) => {
+  PointLayer: (props: { points: GlobePoint[]; radius: number; pulse?: boolean }) => {
     layersSeen.props.push(props);
     return null;
   },
@@ -143,11 +149,11 @@ describe("ExploreGlobe layers", () => {
 });
 
 describe("ExploreGlobe click picking", () => {
-  const press = (el: Element, x: number, y: number, upX = x, upY = y, ms = 50) => {
+  const press = (el: Element, x: number, y: number, upX = x, upY = y, ms = 50, button = 0, isPrimary = true) => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    fireEvent.pointerDown(el, { clientX: x, clientY: y, button: 0 });
+    fireEvent.pointerDown(el, { clientX: x, clientY: y, button, isPrimary });
     vi.advanceTimersByTime(ms);
-    fireEvent.pointerUp(el, { clientX: upX, clientY: upY, button: 0 });
+    fireEvent.pointerUp(el, { clientX: upX, clientY: upY, button, isPrimary });
   };
 
   test("a click on a front point selects it (index into the original array)", () => {
@@ -187,6 +193,44 @@ describe("ExploreGlobe click picking", () => {
     const { container, onSelect } = setup({ quakes: [], fires });
     press(container.firstElementChild!, 50, 50);
     expect(onSelect).toHaveBeenCalledWith({ kind: "fire", index: 1 });
+  });
+});
+
+describe("ExploreGlobe click picking: pointers", () => {
+  test("a right click or a second finger (not primary) is not a click", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const { container, onSelect } = setup();
+    const el = container.firstElementChild!;
+    fireEvent.pointerDown(el, { clientX: 50, clientY: 50, button: 2, isPrimary: true });
+    fireEvent.pointerUp(el, { clientX: 50, clientY: 50, button: 2, isPrimary: true });
+    fireEvent.pointerDown(el, { clientX: 50, clientY: 50, button: 0, isPrimary: false });
+    fireEvent.pointerUp(el, { clientX: 50, clientY: 50, button: 0, isPrimary: false });
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  test("a second finger landing during a tap cancels it (pinch start)", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const { container, onSelect } = setup();
+    const el = container.firstElementChild!;
+    fireEvent.pointerDown(el, { clientX: 50, clientY: 50, button: 0, isPrimary: true });
+    fireEvent.pointerDown(el, { clientX: 70, clientY: 50, button: 0, isPrimary: false });
+    fireEvent.pointerUp(el, { clientX: 50, clientY: 50, button: 0, isPrimary: true });
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+});
+
+describe("ExploreGlobe time", () => {
+  test("sun and the recent/older quake split move on every 60 s, as the hero", () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+    const start = Date.now();
+    // 6 h minus 30 s old: pulsing now; one minute later it is older than 6 h and stops.
+    setup({ quakes: [quake({ time: start - 6 * 3_600_000 + 30_000 })], fires: [] });
+    const sunBefore = structuredClone(sunSeen.last);
+    expect(layersSeen.props.some((p) => p.pulse && p.points.length === 1)).toBe(true);
+    layersSeen.props = [];
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(sunSeen.last).not.toEqual(sunBefore);
+    expect(layersSeen.props.some((p) => p.pulse && p.points.length === 1)).toBe(false);
   });
 });
 

@@ -92,6 +92,7 @@ describe("describeFire", () => {
   test("rows (acquiredAt is epoch ms)", () => {
     const f: Fire = { lat: -3.2, lon: -60.1, frp: 42.5, confidence: "high", acquiredAt: now - 600_000 };
     const d = describeFire(f, now);
+    expect(d.title).toBe("42.5 MW fire");
     expect(d.rows).toContainEqual(["Fire power", "42.5 MW"]);
     expect(d.rows).toContainEqual(["Confidence", "High"]);
     expect(d.rows).toContainEqual(["Detected", "10 min ago"]);

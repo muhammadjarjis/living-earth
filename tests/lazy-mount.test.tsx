@@ -1,6 +1,8 @@
+import { useRef } from "react";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { LazyMount } from "../components/lazy/LazyMount";
+import { useNearViewport } from "../components/lazy/useNearViewport";
 
 type Fire = (entries: Partial<IntersectionObserverEntry>[]) => void;
 
@@ -90,6 +92,24 @@ describe("LazyMount", () => {
     expect(box.id).toBe("explore");
     last().fire([{ isIntersecting: true }]);
     expect(box.style.minHeight).toBe("80vh");
+  });
+});
+
+describe("useNearViewport with keep: false", () => {
+  beforeEach(stubObserver);
+
+  function Probe() {
+    const ref = useRef<HTMLDivElement>(null);
+    const near = useNearViewport(ref, { margin: "0px", keep: false });
+    return <div ref={ref}>{near ? "near" : "far"}</div>;
+  }
+
+  test("two queued entries: the latest wins", () => {
+    render(<Probe />);
+    last().fire([{ isIntersecting: false }, { isIntersecting: true }]);
+    expect(screen.getByText("near")).toBeTruthy();
+    last().fire([{ isIntersecting: true }, { isIntersecting: false }]);
+    expect(screen.getByText("far")).toBeTruthy();
   });
 });
 

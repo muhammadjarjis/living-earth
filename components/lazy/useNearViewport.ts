@@ -21,7 +21,9 @@ export function useNearViewport(
       return;
     }
     const io = new IntersectionObserver(
-      ([entry]) => {
+      (entries) => {
+        // Several transitions can queue up while the main thread is busy: the latest is the truth.
+        const entry = entries.at(-1);
         if (!entry) return;
         if (entry.isIntersecting && keep) {
           setNear(true);

@@ -403,8 +403,8 @@ Content swap: opacity fade 200 ms `--ease-out`; instant with reduced motion.
 
 ### Clearing the selection
 
-- Ways: the **Clear** button; **Esc** while focus is anywhere inside `#explore` and a point is
-  selected; a click on empty space on the globe; switching off the selected point's layer.
+- Ways: the **Clear** button; **Esc** while a point is selected (wherever focus is); a click on
+  empty space on the globe; switching off the selected point's layer.
 - Result: `onSelect(null)`; the panel shows `Select a point on the globe`; the highlight ring and the
   list row's selected state go away.
 - Focus after Clear or Esc: moves to the first enabled toggle in the toggle row (the Clear button

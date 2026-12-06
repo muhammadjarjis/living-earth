@@ -169,6 +169,40 @@ describe("Explore section", () => {
     expect(document.activeElement).toBe(toggle(/^Fires/));
   });
 
+  test("Esc from the body (after a click on the globe) clears while a point is selected", () => {
+    render(<Explore />);
+    select({ kind: "quake", index: 0 });
+    (document.activeElement as HTMLElement | null)?.blur();
+    expect(document.activeElement).toBe(document.body);
+    const notPrevented = fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(notPrevented).toBe(false); // handled → preventDefault
+    expect(within(panel()).getByText("Select a point on the globe")).toBeTruthy();
+    expect(document.activeElement).toBe(toggle(/^Earthquakes/));
+  });
+
+  test("Esc from the body with nothing selected does nothing (no preventDefault)", () => {
+    render(<Explore />);
+    expect(fireEvent.keyDown(document.body, { key: "Escape" })).toBe(true);
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  test("the document Esc listener is removed when the selection goes and on unmount", () => {
+    const add = vi.spyOn(document, "addEventListener");
+    const remove = vi.spyOn(document, "removeEventListener");
+    const { unmount } = render(<Explore />);
+    const keydowns = (spy: typeof add) => spy.mock.calls.filter(([type]) => type === "keydown").map(([, fn]) => fn);
+    expect(keydowns(add)).toHaveLength(0);
+    select({ kind: "quake", index: 0 });
+    expect(keydowns(add)).toHaveLength(1);
+    select(null);
+    expect(keydowns(remove)).toEqual(keydowns(add));
+    select({ kind: "quake", index: 1 });
+    unmount();
+    expect(keydowns(remove)).toEqual(keydowns(add));
+    add.mockRestore();
+    remove.mockRestore();
+  });
+
   test("0 quakes → 'No earthquakes in the last 24 h'; fires unavailable → message and disabled toggle", () => {
     mocks.live = { quakes: ok([]), fires: unavailable() };
     render(<Explore />);
@@ -192,7 +226,7 @@ describe("Explore section", () => {
     const list = screen.getByRole("list", { name: "Largest earthquakes" });
     const rows = within(list).getAllByRole("button");
     expect(rows).toHaveLength(10);
-    expect(rows[0].getAttribute("aria-label")).toBe("Magnitude 4.1, Somewhere, 1 h ago");
+    expect(rows[0].getAttribute("aria-label")).toBe("M 4.1, Somewhere, 1 h ago");
     fireEvent.click(rows[0]);
     expect(mocks.globe?.selected).toEqual({ kind: "quake", index: 11 });
     expect(mocks.handle.flyTo).toHaveBeenCalledWith(11, 22);

@@ -51,7 +51,7 @@ export function QuakeList({
                 <li key={q.id}>
                   <button
                     type="button"
-                    aria-label={`Magnitude ${q.mag.toFixed(1)}, ${q.place}, ${ago}`}
+                    aria-label={`${mag}, ${q.place}, ${ago}`}
                     aria-current={current ? "true" : undefined}
                     onClick={() => onActivate(q)}
                     className={`grid h-16 w-full content-center items-center gap-x-3 border-t border-[rgb(243_239_231/0.08)] px-3 text-left hover:bg-[rgb(243_239_231/0.04)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground lg:h-11 lg:grid-cols-[3.5rem_minmax(0,1fr)_auto] ${current ? "bg-[rgb(243_239_231/0.06)] shadow-[inset_2px_0_0_var(--foreground)]" : ""}`}

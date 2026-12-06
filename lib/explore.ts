@@ -46,7 +46,7 @@ export function describeQuake(
 
 export function describeFire(f: Fire, now: number): { title: string; rows: [string, string][] } {
   return {
-    title: "Active fire",
+    title: `${f.frp.toFixed(1)} MW fire`,
     rows: [
       ["Fire power", `${f.frp.toFixed(1)} MW`],
       ["Confidence", f.confidence[0].toUpperCase() + f.confidence.slice(1)],

@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Image from "next/image";
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toggleLayer, type ExploreLayers } from "../../lib/explore";
 import { FALLBACK_IMAGE } from "../../lib/textures";
 import type { Fire, Quake } from "../../lib/types";
@@ -77,16 +77,24 @@ export function Explore() {
   );
 
   // Clear and Esc: the Clear button disappears, so focus goes to the first enabled toggle.
-  const clear = () => {
+  const clear = useCallback(() => {
     setPicked(null);
     togglesRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
-  };
+  }, []);
 
-  const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key !== "Escape" || !current) return;
-    e.preventDefault();
-    clear();
-  };
+  // Esc while a point is selected, wherever focus is (after a click on the globe it stays on the
+  // body). Listening only while selected: Esc otherwise stays the page's (no preventDefault).
+  const hasSelection = current !== null;
+  useEffect(() => {
+    if (!hasSelection) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      clear();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [hasSelection, clear]);
 
   const onToggle = (k: keyof ExploreLayers) => {
     const next = toggleLayer(layers, k);
@@ -113,7 +121,6 @@ export function Explore() {
     <section
       id="explore"
       aria-labelledby="explore-title"
-      onKeyDown={onKeyDown}
       className="hero-pad min-h-(--explore-min-h) py-16 lg:py-24"
     >
       <div className="max-w-[40rem]">
@@ -168,8 +175,9 @@ export function Explore() {
           )}
         </div>
 
-        {/* Reserved even when empty, so a feed failing later moves nothing (CLS). */}
-        <p className="explore-status h-5 text-sm leading-5 text-muted">
+        {/* Reserved even when empty, so a feed failing later moves nothing (CLS); both feeds down
+            may wrap to two lines on a phone rather than run into the panel. */}
+        <p className="explore-status min-h-5 text-sm leading-5 text-muted">
           {statusParts.map((s, i) => (
             <span key={s}>
               {i > 0 && " · "}

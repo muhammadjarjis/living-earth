@@ -91,7 +91,12 @@ export function ExploreGlobe({ mode, quakes, fires, layers, selected, onSelect, 
   const animate = mode === "full" && !reducedMotion;
   const [smallScreen] = useState(() => window.matchMedia(SMALL_SCREEN).matches);
   const budget = globeBudget(mode, smallScreen);
-  const [now] = useState(() => Date.now());
+  // Sun position and the recent/older quake split: now, then once a minute (as the hero).
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, []);
   const sun = useMemo(() => sunDirection(new Date(now)), [now]);
   // The hero's default view (DESIGN.md §5): 35° east of the sub-solar longitude, 15° N, 4 radii.
   const [cameraPosition] = useState(() => latLonToVector3(15, subsolarPoint(new Date(now)).lon + 35, MAX_DISTANCE));
@@ -119,11 +124,15 @@ export function ExploreGlobe({ mode, quakes, fires, layers, selected, onSelect, 
   }, [selected, layers, quakes, fires]);
 
   const down = useRef<{ x: number; y: number; t: number } | null>(null);
+  // Only the primary pointer's main button: a right click or a second finger (pinch) is no pick.
+  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    down.current = e.isPrimary && e.button === 0 ? { x: e.clientX, y: e.clientY, t: Date.now() } : null;
+  };
   const onPointerUp = (e: PointerEvent<HTMLDivElement>) => {
     const start = down.current;
     down.current = null;
     const s = scene.current;
-    if (!start || !s) return;
+    if (!start || !s || !e.isPrimary || e.button !== 0) return;
     if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > CLICK_PX || Date.now() - start.t > CLICK_MS) return;
     const rect = e.currentTarget.getBoundingClientRect();
     s.camera.updateMatrixWorld();
@@ -144,9 +153,7 @@ export function ExploreGlobe({ mode, quakes, fires, layers, selected, onSelect, 
     <div
       ref={box}
       aria-hidden="true"
-      onPointerDown={(e) => {
-        down.current = { x: e.clientX, y: e.clientY, t: Date.now() };
-      }}
+      onPointerDown={onPointerDown}
       onPointerUp={onPointerUp}
       style={{
         position: "absolute",
