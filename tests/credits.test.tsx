@@ -99,22 +99,25 @@ describe("Credits section", () => {
     expect(within(section).getByText(/Non-commercial/)).toBeTruthy();
   });
 
-  test("portfolio link rendered when a valid https URL is set", () => {
+  test("portfolio link, labelled LinkedIn, rendered when a valid https URL is set", () => {
     render(<Credits portfolioUrl="https://example.com/" />);
-    expect(screen.getByRole("link", { name: /portfolio/i }).getAttribute("href")).toBe("https://example.com/");
+    expect(screen.getByRole("link", { name: "LinkedIn" }).getAttribute("href")).toBe("https://example.com/");
   });
 
   test("no portfolio link when the URL is empty or not https (no broken link)", () => {
     for (const bad of ["", "http://example.com", "javascript:alert(1)", "not a url"]) {
       render(<Credits portfolioUrl={bad} />);
-      expect(screen.queryByRole("link", { name: /portfolio/i }), bad).toBeNull();
+      expect(screen.queryByRole("link", { name: "LinkedIn" }), bad).toBeNull();
       cleanup();
     }
   });
 
-  it.todo("PORTFOLIO_URL in lib/site.ts is filled in by the site owner (empty for now: no portfolio link)");
-  test("PORTFOLIO_URL is empty or a valid https URL", () => {
-    expect(PORTFOLIO_URL === "" || httpsUrlOrNull(PORTFOLIO_URL) !== null).toBe(true);
+  test("the default credits link PORTFOLIO_URL (the author's LinkedIn)", () => {
+    render(<Credits />);
+    expect(screen.getByRole("link", { name: "LinkedIn" }).getAttribute("href")).toBe(PORTFOLIO_URL);
+  });
+  test("PORTFOLIO_URL is a valid https URL", () => {
+    expect(httpsUrlOrNull(PORTFOLIO_URL)).not.toBeNull();
   });
 
   test("every link has visible focus and a ≥ 44 px target", () => {

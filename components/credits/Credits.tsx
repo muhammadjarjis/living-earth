@@ -59,7 +59,7 @@ export function Credits({ portfolioUrl = PORTFOLIO_URL }: { portfolioUrl?: strin
             </a>
             {portfolio && (
               <a href={portfolio} className="text-link">
-                Author’s portfolio
+                LinkedIn
               </a>
             )}
           </p>

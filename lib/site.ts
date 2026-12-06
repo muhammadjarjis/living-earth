@@ -1,8 +1,8 @@
 export const REPO_URL = "https://github.com/muhammadjarjis/living-earth";
 
 /**
- * The author's portfolio. Left empty until the site owner fills it in: while it is empty (or not a
- * valid https URL) the credits render no portfolio link, rather than a broken one.
+ * The author's portfolio (LinkedIn), linked as "LinkedIn" in the credits. If it is ever empty or not
+ * a valid https URL, the credits render no link rather than a broken one.
  */
 export const PORTFOLIO_URL = "https://www.linkedin.com/in/muhammadjarjis/";
 
