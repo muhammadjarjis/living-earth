@@ -10,8 +10,9 @@ const mocks = vi.hoisted(() => ({
     active: number;
     progress: { current: number };
     reducedMotion: boolean;
-    data: { temperature?: unknown };
+    data: { temperature?: unknown; ice?: unknown };
     onDecade?: (i: number) => void;
+    onIceYear?: (i: number) => void;
   },
   load: vi.fn(),
   create: vi.fn(),
@@ -33,6 +34,14 @@ vi.mock("gsap", () => ({ gsap: { registerPlugin: mocks.registerPlugin }, default
 vi.mock("gsap/ScrollTrigger", () => ({ ScrollTrigger: { create: mocks.create } }));
 
 import { StorySection } from "../components/story/StorySection";
+
+const ICE = {
+  years: [1979, 2026],
+  extentMkm2: [7.05, 4.81],
+  stepDeg: 1,
+  startLonDeg: -180,
+  edgeLatDeg: [Array(360).fill(70), Array(360).fill(80)],
+};
 
 const TEMP_META = {
   decades: ["1880s", "1890s", "2020s (to 2026)"],
@@ -56,7 +65,11 @@ beforeEach(() => {
   mocks.create.mockReset().mockImplementation(() => ({ kill: mocks.kill }));
   mocks.kill.mockReset();
   mocks.load.mockReset().mockImplementation((key: string) =>
-    key === "temperature" ? Promise.resolve({ meta: TEMP_META, cells: new Uint8Array() }) : new Promise(() => {}),
+    key === "temperature"
+      ? Promise.resolve({ meta: TEMP_META, cells: new Uint8Array() })
+      : key === "ice"
+        ? Promise.resolve(ICE)
+        : new Promise(() => {}),
   );
   vi.stubGlobal(
     "matchMedia",
@@ -164,5 +177,27 @@ describe("StorySection", () => {
     mocks.reduced = true;
     render(<StorySection />);
     await waitFor(() => expect(screen.getByTestId("story-decade").textContent).toBe("2020s (to 2026) · +1.1 °C"));
+  });
+
+  test("chapter 2: ice copy and year label (latest year under reduced motion)", async () => {
+    mocks.reduced = true;
+    render(<StorySection />);
+    const chapter = document.querySelectorAll("#story article")[1];
+    await waitFor(() => expect(chapter.textContent).toContain("In 1979 it covered 7.05 million km²; in 2026, 4.81 million km²."));
+    expect(mocks.stage!.data.ice).toBeTruthy();
+    // reduced motion: active comes from the IntersectionObserver; label only while chapter 2 is active
+    expect(screen.queryByTestId("story-year")).toBeNull();
+  });
+
+  test("chapter 2: year label follows the stage while chapter 2 is active", async () => {
+    render(<StorySection />);
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(4));
+    const second = mocks.create.mock.calls[1][0] as { onUpdate: (s: { progress: number }) => void };
+    act(() => second.onUpdate({ progress: 0.1 }));
+    await waitFor(() => expect(mocks.stage!.data.ice).toBeTruthy());
+    expect(screen.getByTestId("story-year").textContent).toBe("1979September extent: 7.05 million km²");
+    act(() => mocks.stage!.onIceYear!(1));
+    expect(screen.getByTestId("story-year").textContent).toBe("2026September extent: 4.81 million km²");
+    expect(screen.queryByTestId("story-decade")).toBeNull();
   });
 });

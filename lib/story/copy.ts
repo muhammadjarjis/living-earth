@@ -1,5 +1,6 @@
 import type { HistoryKey, Loaded } from "../history/load";
 import type { Chapter, ChapterId } from "./chapters";
+import { iceCopy } from "./ice";
 import { temperatureCopy } from "./temperature";
 
 /** Whatever history has loaded so far, keyed like loadHistory. */
@@ -18,7 +19,11 @@ const VALUES: Record<ChapterId, (d: StoryData) => Values | null> = {
     const { firstDecade, firstMean, lastDecade, lastMean } = temperatureCopy(d.temperature.meta);
     return { firstDecade, firstMean, lastDecade, lastMean };
   },
-  ice: () => null,
+  ice: (d) => {
+    if (!d.ice) return null;
+    const { iceFirstYear, iceExtentFirst, iceLastYear, iceExtentLast } = iceCopy(d.ice);
+    return { iceFirstYear, iceExtentFirst, iceLastYear, iceExtentLast };
+  },
   co2: () => null,
   forest: () => null,
 };

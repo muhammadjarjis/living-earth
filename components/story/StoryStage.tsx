@@ -12,6 +12,7 @@ import { Earth } from "../globe/Earth";
 import { glFactory } from "../globe/renderer";
 import { Stars } from "../globe/Stars";
 import type { StoryData } from "../../lib/story/copy";
+import { IceLayer } from "./layers/IceLayer";
 import { TemperatureLayer } from "./layers/TemperatureLayer";
 
 type Props = {
@@ -23,6 +24,8 @@ type Props = {
   data: StoryData;
   /** The temperature layer's decade on show changed. */
   onDecade?: (i: number) => void;
+  /** The ice layer's year on show changed. */
+  onIceYear?: (i: number) => void;
   onError?: () => void;
 };
 
@@ -38,7 +41,7 @@ const lightKey = (p: CameraPose) => `${Math.round(p.lat / 2)}:${Math.round(p.lon
 const IDLE_MS = 1000;
 
 /** Client-only (WebGL): load with next/dynamic and ssr: false. The camera follows the scroll (§13). */
-export function StoryStage({ mode, progress, active, reducedMotion, data, onDecade, onError }: Props) {
+export function StoryStage({ mode, progress, active, reducedMotion, data, onDecade, onIceYear, onError }: Props) {
   const [smallScreen] = useState(() => window.matchMedia(SMALL_SCREEN).matches);
   const budget = globeBudget(mode, smallScreen);
   const [sun, setSun] = useState(() => lightFor(INTRO_POSE));
@@ -75,6 +78,15 @@ export function StoryStage({ mode, progress, active, reducedMotion, data, onDeca
             onDecade={onDecade}
           />
         )}
+        {data.ice && active <= 2 && (
+          <IceLayer
+            data={data.ice}
+            progress={progress}
+            active={active}
+            reducedMotion={reducedMotion}
+            onYear={onIceYear}
+          />
+        )}
         <Atmosphere sun={sun} />
         <CameraRig progress={progress} active={active} reducedMotion={reducedMotion} onLight={setSun} />
       </Canvas>
@@ -92,7 +104,9 @@ function CameraRig({
   active,
   reducedMotion,
   onLight,
-}: Pick<Props, "progress" | "active" | "reducedMotion"> & { onLight: (sun: [number, number, number]) => void }) {
+}: Pick<Props, "progress" | "active" | "reducedMotion"> & {
+  onLight: (sun: [number, number, number]) => void;
+}) {
   const camera = useThree((s) => s.camera);
   const invalidate = useThree((s) => s.invalidate);
   const setFrameloop = useThree((s) => s.setFrameloop);
