@@ -1,7 +1,9 @@
 # Living Earth
 
+**Live: https://living-earth-beige.vercel.app/**
+
 Earthquakes (USGS) and active fires (NASA FIRMS) from the last 24 hours on a 3D Earth lit by the
-real sun. Work in progress: not deployed yet, and the credits section is still to come.
+real sun. Data sources and credits are at the bottom of the page.
 
 ## Run locally
 
