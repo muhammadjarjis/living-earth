@@ -41,3 +41,23 @@ export type ForestData = {
   lossHa: number[];
   centroid: { lat: number; lon: number };
 };
+
+/**
+ * public/data/temperature.json, describing temperature.bin: `decades.length × height × width` Int8
+ * values, decade-major, rows north→south, columns west→east; value × `scale` = anomaly in °C vs the
+ * baseline, `nodata` = no data (never 0 °C). The last label is "2020s (to YYYY)" while that decade is partial.
+ */
+export type TemperatureMeta = {
+  decades: string[];
+  startYears: number[];
+  width: 180;
+  height: 90;
+  cellDeg: 2;
+  baseline: "1951–1980";
+  scale: 0.1;
+  nodata: -128;
+  lastYear: number;
+  lastMonth: number;
+  globalMeanC: (number | null)[];
+  file: "temperature.bin";
+};

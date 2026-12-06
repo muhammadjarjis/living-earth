@@ -9,6 +9,16 @@
     "citation": "Hansen, M. C., P. V. Potapov, R. Moore, M. Hancher, S. A. Turubanova, A. Tyukavina, D. Thau, S. V. Stehman, S. J. Goetz, T. R. Loveland, A. Kommareddy, A. Egorov, L. Chini, C. O. Justice, and J. R. G. Townshend. 2013. “High-Resolution Global Maps of 21st-Century Forest Cover Change.” Science 342 (15 November): 850–53. doi: 10.1126/science.1244693.",
     "fetchedAt": "2026-12-06"
   },
+  "gistemp": {
+    "name": "NASA GISS/GISTEMP",
+    "dataset": "GISTEMP v4 gridded monthly surface temperature anomalies (gistemp1200_GHCNv4_ERSSTv5.nc)",
+    "url": "https://data.giss.nasa.gov/pub/gistemp/gistemp1200_GHCNv4_ERSSTv5.nc.gz",
+    "version": "GISTEMP Surface Temperature Analysis; Created 2026-11-10 08:55:39 by SBBX_to_nc 2.0 - ILAND=1200, IOCEAN=NCDC/ER5, Base: 1951-1980",
+    "doi": "10.1029/2023JD040179",
+    "licence": "Graphics from these GISTEMP pages are subject to NASA Image and Media guidance. Per those guidelines, graphics you may create using the website tools here do not require permission for you to use elsewhere, but acknowledgment of their source should be given. Please credit \"NASA's Goddard Institute for Space Studies\" or, if space is limited, \"NASA GISS/GISTEMP\".",
+    "citation": "GISTEMP Team, 2026: GISS Surface Temperature Analysis (GISTEMP), version 4. NASA Goddard Institute for Space Studies. Dataset accessed 2026-12-06 at https://data.giss.nasa.gov/gistemp/. Lenssen, N., G.A. Schmidt, M. Hendrickson, P. Jacobs, M. Menne, and R. Ruedy, 2024: A GISTEMPv4 observational uncertainty ensemble. J. Geophys. Res. Atmos., 129, no. 17, e2023JD040179, doi:10.1029/2023JD040179.",
+    "fetchedAt": "2026-12-06"
+  },
   "noaa-co2": {
     "name": "NOAA Global Monitoring Laboratory",
     "dataset": "Monthly mean CO2 at Mauna Loa Observatory (co2_mm_mlo.txt)",

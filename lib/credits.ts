@@ -109,6 +109,20 @@ export const CREDITS: Credit[] = [
     ],
     fetchedAt: "2026-12-06",
     doi: "10.1126/science.1244693",
+  },  // Citation and wording copied from "Citation and Image Credits" on data.giss.nasa.gov/gistemp/ (= sources.json).
+  {
+    name: "NASA GISS/GISTEMP",
+    what: "Gridded global surface temperature anomalies (2° grid, decade means 1880s–2020s, vs 1951–1980)",
+    url: "https://data.giss.nasa.gov/gistemp/",
+    urlLabel: "NASA GISS: GISTEMP v4",
+    licence:
+      'Graphics from these GISTEMP pages are subject to NASA Image and Media guidance. Per those guidelines, graphics you may create using the website tools here do not require permission for you to use elsewhere, but acknowledgment of their source should be given. Please credit "NASA\'s Goddard Institute for Space Studies" or, if space is limited, "NASA GISS/GISTEMP".',
+    creditLines: [
+      "GISTEMP Team, 2026: GISS Surface Temperature Analysis (GISTEMP), version 4. NASA Goddard Institute for Space Studies. Dataset accessed 2026-12-06 at https://data.giss.nasa.gov/gistemp/. Lenssen, N., G.A. Schmidt, M. Hendrickson, P. Jacobs, M. Menne, and R. Ruedy, 2024: A GISTEMPv4 observational uncertainty ensemble. J. Geophys. Res. Atmos., 129, no. 17, e2023JD040179, doi:10.1029/2023JD040179.",
+    ],
+    sources: [{ label: "NASA: Images and media guidelines", url: "https://www.nasa.gov/nasa-brand-center/images-and-media/" }],
+    fetchedAt: "2026-12-06",
+    doi: "10.1029/2023JD040179",
   },
 ];
 

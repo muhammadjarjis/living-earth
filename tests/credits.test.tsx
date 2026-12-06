@@ -51,6 +51,7 @@ describe("CREDITS", () => {
       "NASA",
       "NOAA Global Monitoring Laboratory",
       "Hansen/UMD/Google/USGS/NASA, via Global Forest Watch",
+      "NASA GISS/GISTEMP",
     ]);
   });
 
@@ -75,6 +76,18 @@ describe("CREDITS", () => {
     expect(gfw?.doi).toBe("10.1126/science.1244693");
     expect(gfw?.doi).toBe(src.doi);
     expect(gfw?.fetchedAt).toBe(src.fetchedAt);
+  });
+
+  test("GISTEMP credit: what, citation, licence, DOI and fetchedAt equal to sources.json", () => {
+    const g = CREDITS.find((c) => c.name === "NASA GISS/GISTEMP");
+    const src = SOURCES["gistemp"];
+    expect(g?.what).toBe(
+      "Gridded global surface temperature anomalies (2° grid, decade means 1880s–2020s, vs 1951–1980)",
+    );
+    expect(g?.creditLines).toEqual([src.citation]);
+    expect(g?.licence).toBe(src.licence);
+    expect(g?.doi).toBe(src.doi);
+    expect(g?.fetchedAt).toBe(src.fetchedAt);
   });
 
   test("TREE_COVER_LOSS_CAVEAT is the plan's sentence", () => {
@@ -157,6 +170,14 @@ describe("Credits section", () => {
       "https://doi.org/10.1126/science.1244693",
     );
     expect(gfw.textContent).toContain(TREE_COVER_LOSS_CAVEAT);
+  });
+
+  test("the GISTEMP credit renders with its fetch date and DOI link", () => {
+    render(<Credits />);
+    const src = SOURCES["gistemp"];
+    const g = screen.getByRole("heading", { level: 3, name: "NASA GISS/GISTEMP" }).closest("li")!;
+    expect(within(g).getByText(`Data fetched: ${src.fetchedAt}`)).toBeTruthy();
+    expect(within(g).getByRole("link", { name: src.doi! }).getAttribute("href")).toBe(`https://doi.org/${src.doi}`);
   });
 
   test("a DOI renders as a doi.org link", () => {
