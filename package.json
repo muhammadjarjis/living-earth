@@ -7,7 +7,12 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "vitest run"
+    "test": "vitest run",
+    "data:co2": "node scripts/history/noaa-co2.ts",
+    "data:forest": "node scripts/history/gfw-forest.ts",
+    "data:temperature": "node scripts/history/gistemp.ts",
+    "data:ice": "node scripts/history/nsidc-ice.ts",
+    "data:all": "npm run data:co2 && npm run data:forest && npm run data:temperature && npm run data:ice"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

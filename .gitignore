@@ -13,6 +13,9 @@
 # testing
 /coverage
 
+# raw downloads of the history scripts (only public/data/ is committed)
+scripts/raw/
+
 # next.js
 /.next/
 /out/

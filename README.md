@@ -25,6 +25,30 @@ npm run build
 
 Design: `DESIGN.md`. Plan: `docs/superpowers/plans/`. Imagery credits: `public/textures/CREDITS.md`.
 
+## Refreshing historical data
+
+The story's historical data (CO₂, tree cover loss, temperature, sea ice) is made by scripts in
+`scripts/history/` and committed as small files in `public/data/`. Nothing is downloaded during the
+Vercel build or by the server. Refresh it by hand monthly or yearly, then commit the result:
+
+```bash
+npm run data:all   # or one dataset: data:co2, data:forest, data:temperature, data:ice
+npm test           # size budget (< 500,000 B gzip in public/data/) and wording checks
+```
+
+Raw downloads go to `scripts/raw/` (not committed). Each script records its source, version, DOI,
+licence, citation and fetch date in `public/data/sources.json`.
+
+## Licences
+
+- **GSAP** (planned for the scroll story, v2b): "Standard 'No Charge' GSAP License", read on
+  2026-12-06 at https://gsap.com/standard-license (effective 30 April 2025, last modified 30 May
+  2025). GSAP and all its plugins, including ScrollTrigger, are free for any website, commercial or
+  not. It forbids using GSAP in no-code visual animation tools that compete with Webflow's animation
+  builder, reverse engineering it to build such a competing product, and removing or altering GSAP's
+  proprietary notices. No attribution is required. This non-commercial portfolio site is a permitted
+  use.
+
 ## v2 baseline
 
 Measured by Jack on commit `cd797b0` (`LazyMount` not yet used on the page, so the page equals v1).
