@@ -1,8 +1,11 @@
 import { unstable_cache } from "next/cache";
 import { FIRMS_SOURCES, MAX_FIRES, capFires, isFirmsCsv, parseFirmsCsv } from "../../../lib/data/firms";
+import { CACHE_OK, DATA_REVALIDATE_S, NO_STORE } from "../../../lib/data/http";
 import type { FiresResponse } from "../../../lib/types";
 
-export const revalidate = 600;
+// Rendered per request, so the build never calls FIRMS. The 10-min cache is unstable_cache below;
+// never fetch's next.revalidate here (the raw CSV would enter the fetch cache, see fetchFires).
+export const dynamic = "force-dynamic";
 /** Worst case is the 15 s fetch budget below, plus parsing. */
 export const maxDuration = 20;
 
@@ -56,18 +59,18 @@ async function fetchFires(): Promise<FiresResponse> {
 
 // Caches the small parsed result (≤ 4000 fires) for 10 min under a fixed key. "v2": the cached
 // value gained `satellite`, so entries from the single-source version are never served.
-const getFires = unstable_cache(fetchFires, ["firms-viirs-world-1d", "v2"], { revalidate: 600 });
+const getFires = unstable_cache(fetchFires, ["firms-viirs-world-1d", "v2"], { revalidate: DATA_REVALIDATE_S });
 
 export async function GET() {
   if (!process.env.FIRMS_MAP_KEY) {
-    return Response.json({ error: "fires_unconfigured" }, { status: 503 });
+    return Response.json({ error: "fires_unconfigured" }, { status: 503, headers: { "Cache-Control": NO_STORE } });
   }
 
   try {
-    return Response.json(await getFires());
+    return Response.json(await getFires(), { headers: { "Cache-Control": CACHE_OK } });
   } catch {
     // Generic message only: the upstream URL and raw errors can contain the key.
     console.error("fires upstream failed");
-    return Response.json({ error: "fires_unavailable" }, { status: 502 });
+    return Response.json({ error: "fires_unavailable" }, { status: 502, headers: { "Cache-Control": NO_STORE } });
   }
 }

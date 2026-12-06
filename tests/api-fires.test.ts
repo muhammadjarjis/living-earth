@@ -14,7 +14,10 @@ vi.mock("next/cache", () => ({
   },
 }));
 
-import { GET, maxDuration, revalidate } from "../app/api/fires/route";
+import * as route from "../app/api/fires/route";
+import { CACHE_OK, NO_STORE } from "../lib/data/http";
+
+const { GET, maxDuration } = route;
 import { FIRMS_SOURCES } from "../lib/data/firms";
 
 const csv = readFileSync(join(process.cwd(), "tests/fixtures/firms-viirs.csv"), "utf8");
@@ -45,8 +48,12 @@ function expectKeyNotLogged(spies: ReturnType<typeof spyLogs>) {
 }
 
 describe("GET /api/fires", () => {
+  test("always dynamic (the build never calls FIRMS), no segment revalidate to clash with it", () => {
+    expect(route.dynamic).toBe("force-dynamic");
+    expect("revalidate" in route).toBe(false);
+  });
+
   test("caches the parsed result for 10 min under a fixed key, never the map key", () => {
-    expect(revalidate).toBe(600);
     expect(cacheCalls).toHaveLength(1);
     expect(cacheCalls[0].options).toEqual({ revalidate: 600 });
     expect(cacheCalls[0].keyParts.length).toBeGreaterThan(0);
@@ -61,6 +68,7 @@ describe("GET /api/fires", () => {
     const res = await GET();
 
     expect(res.status).toBe(503);
+    expect(res.headers.get("Cache-Control")).toBe(NO_STORE);
     expect(await res.json()).toEqual({ error: "fires_unconfigured" });
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -73,6 +81,7 @@ describe("GET /api/fires", () => {
     const body = await res.json();
 
     expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe(CACHE_OK);
     expect(body.source).toBe("NASA FIRMS");
     expect(body.items).toHaveLength(5);
     expect(new Date(body.fetchedAt).toISOString()).toBe(body.fetchedAt);
