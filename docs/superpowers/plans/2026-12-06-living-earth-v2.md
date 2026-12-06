@@ -120,7 +120,7 @@ tests/                        mirror of the above (+ tests/fixtures/history/)
 **Interfaces:**
 - Produces, as exact values for Tasks 4–5: section heading and one-line intro copy; layout at ≥ 1024 px (globe + side panel) and < 768 px (globe, then panel below); toggle design (names "Earthquakes", "Fires", on/off colours = `QUAKE_COLOR`, `FIRE_COLOR`, count inside each toggle); zoom button design; detail panel content hierarchy; empty states copy ("No earthquakes in the last 24 h", "Live fire data unavailable", "Select a point on the globe"); selected-point highlight (ring colour and size); the globe box size and its `minHeight` for `LazyMount`; keyboard focus style; reduced-motion behaviour (no fly-to animation).
 
-- [ ] **Step 1:** Designer proposes the Explore layout as a short note with 2 options max, referencing existing tokens in `DESIGN.md` §2–§4 (no new fonts or colours unless justified). Jack picks.
+- [ ] **Step 1:** Designer proposes the Explore layout as a short note with 2 options max, referencing existing tokens in `DESIGN.md` §2–§4 (no new fonts or colours unless justified). Jack picks. **Picked 2026-12-06: Option A (side column) with Esc and a "Clear" button to deselect.**
 - [ ] **Step 2:** Write the chosen design into `DESIGN.md` §12 with the exact values above.
 - [ ] **Step 3:** Commit `design: Explore section`.
 
@@ -159,6 +159,7 @@ tests/                        mirror of the above (+ tests/fixtures/history/)
   - toggles are `button`s with `aria-pressed`, labels "Earthquakes" and "Fires" with counts; pressing one flips the `layers` prop passed to the globe.
   - nothing selected → panel shows "Select a point on the globe"; `onSelect({kind:"quake",index:0})` shows the quake's `describeQuake` title and a link "View on USGS" with the `href`; fire selection shows fire rows.
   - switching off the layer of the selected point clears the selection.
+  - a "Clear" button (visible only while a point is selected) and the Escape key (focus inside Explore) call `onSelect(null)`-equivalent state: the panel returns to "Select a point on the globe" and focus moves to the globe's toggle row.
   - 0 quakes → "No earthquakes in the last 24 h"; fires `unavailable` → "Live fire data unavailable" and the fires toggle disabled.
   - `QuakeList` renders the 10 largest quakes as buttons (keyboard path); activating one selects it and calls `flyTo` on the handle.
   - zoom buttons labelled "Zoom in" / "Zoom out" call `zoomBy(0.8)` / `zoomBy(1.25)`.
