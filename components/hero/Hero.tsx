@@ -346,8 +346,9 @@ export function Hero() {
               </span>{" "}
               <span>Active fire · size = fire power (FRP)</span>
             </li>
-            {/* Mouse/trackpad only: a plain wheel scrolls the page, so say how to zoom. */}
-            {globe && (
+            {/* Mouse/trackpad only: a plain wheel scrolls the page, so say how to zoom. Also before
+                the mode is known (most devices get a globe), so the legend does not grow later (CLS). */}
+            {(globe || mode === null) && (
               <li aria-hidden="true" className="hidden pointer-fine:list-item">
                 Drag to rotate · Ctrl/⌘ + scroll to zoom
               </li>

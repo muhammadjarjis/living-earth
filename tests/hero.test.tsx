@@ -413,6 +413,13 @@ describe("Hero: zoom hint (wheel zoom needs Ctrl/⌘)", () => {
     expect(hint.closest("[aria-hidden='true']")).toBeTruthy();
   });
 
+  test("in the server render too (most devices get a globe), so the legend does not grow later (desktop CLS)", () => {
+    mocks.mode = null;
+    mocks.quakes = { data: null, status: "loading" };
+    mocks.fires = { data: null, status: "loading" };
+    expect(renderToString(<LiveDataProvider><Hero /></LiveDataProvider>)).toContain(HINT);
+  });
+
   test("not shown in static mode (nothing to drag)", () => {
     mocks.mode = "static";
     renderHero();
