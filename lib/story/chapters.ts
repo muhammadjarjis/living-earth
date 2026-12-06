@@ -1,4 +1,4 @@
-/** Camera framing: distance in Earth radii (1.6–4). */
+/** Camera framing: distance in Earth radii (1.6–4). Story poses stay ≥ 3.4: closer, the globe overflows its box (fov 35°). */
 export type CameraPose = { lat: number; lon: number; distance: number };
 export type ChapterId = "temperature" | "ice" | "co2" | "forest";
 /**
@@ -25,7 +25,7 @@ export const CHAPTERS: Chapter[] = [
       "Each cell is one decade's average surface temperature, compared with 1951–1980. The world averaged {firstMean} in the {firstDecade}; in the {lastDecade} it averaged {lastMean}.",
     ],
     note: "Empty cells had too few measurements. They are left blank, not counted as normal.",
-    pose: { lat: 30, lon: 15, distance: 3.4 },
+    pose: { lat: 30, lon: 15, distance: 3.6 },
   },
   {
     id: "ice",
@@ -35,7 +35,7 @@ export const CHAPTERS: Chapter[] = [
       "Arctic sea ice is smallest every September. In {iceFirstYear} it covered {iceExtentFirst} million km²; in {iceLastYear}, {iceExtentLast} million km².",
     ],
     note: "Outlines show the outer edge only; open water and islands inside it are not drawn.",
-    pose: { lat: 78, lon: -40, distance: 2.6 },
+    pose: { lat: 78, lon: -40, distance: 3.4 },
   },
   {
     id: "co2",
@@ -45,7 +45,7 @@ export const CHAPTERS: Chapter[] = [
       "Carbon dioxide has been measured on Mauna Loa, Hawai‘i, since {co2FirstYear}: {ppmFirst} then, {ppmNow} in {ppmNowMonth}.",
     ],
     note: "{siteNote}",
-    pose: { lat: 19.5, lon: -155.6, distance: 3.4 },
+    pose: { lat: 19.5, lon: -155.6, distance: 3.8 },
   },
   {
     id: "forest",
@@ -55,6 +55,6 @@ export const CHAPTERS: Chapter[] = [
       "From {lossFirstYear} to {lossLastYear}, Indonesia lost {lossTotal} of tree cover. The largest yearly loss was in {lossPeakYear}: {lossPeak}.",
     ],
     note: "{caveat} Canopy density ≥ {threshold} %. {datasetVersion}.",
-    pose: { lat: -2, lon: 118, distance: 2.4 },
+    pose: { lat: -2, lon: 118, distance: 3.4 },
   },
 ];

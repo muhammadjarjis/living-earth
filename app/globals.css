@@ -184,6 +184,83 @@ body {
   }
 }
 
+/* Story (DESIGN.md §13, option A "Margin notes"). --story-min-h holds the lazily mounted section's
+   room (LazyMount and the section): padding + heading + stage (mobile) + 4 chapters. Calculated, not
+   yet measured: check at 375, 768 and 1280 px (CLS 0) and change the variable, not the content. */
+:root {
+  --story-min-h: calc(605svh + 18rem);
+}
+@media (min-width: 1024px) {
+  :root {
+    --story-min-h: calc(640svh + 20rem);
+  }
+}
+.story {
+  min-height: var(--story-min-h);
+  padding-block: 4rem;
+}
+.story-head {
+  max-width: 40rem;
+}
+/* Mobile and tablet: the stage sticks at the top (45svh), chapters scroll under it. */
+.story-grid {
+  margin-top: 2.5rem;
+}
+.story-stage {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 45svh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-inline: calc(-1 * clamp(24px, 5vw, 80px));
+  background: var(--background);
+}
+.story-globe-box {
+  position: relative;
+  aspect-ratio: 1;
+  height: min(45svh, 100vw);
+}
+.story-chapter {
+  min-height: 140svh;
+  padding-top: 2rem;
+}
+@media (min-width: 1024px) {
+  .story {
+    padding-block: 6rem;
+  }
+  .story-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 34rem) minmax(0, 1fr);
+    column-gap: clamp(24px, 4vw, 64px);
+  }
+  .story-grid--text {
+    grid-template-columns: minmax(0, 40rem);
+  }
+  .story-stage {
+    grid-area: 1 / 2;
+    align-self: start;
+    height: 100svh;
+    margin-inline: 0;
+  }
+  .story-globe-box {
+    height: auto;
+    width: min(80svh, 100%);
+  }
+  .story-chapters {
+    grid-area: 1 / 1;
+  }
+  .story-chapter {
+    min-height: 160svh;
+  }
+  /* The text stays while the camera rests on its chapter, then scrolls away (DESIGN.md §13). */
+  .story-text {
+    position: sticky;
+    top: 30svh;
+  }
+}
+
 /* Detail panel content swap: 200 ms fade; instant with reduced motion. */
 @media (prefers-reduced-motion: no-preference) {
   .explore-fade {

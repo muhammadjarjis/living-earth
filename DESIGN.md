@@ -499,15 +499,21 @@ CSV (`7.05`); ppm one decimal (`427.6 ppm`), `{ppmNowMonth}` = `October 2026`; l
 
 ### Camera poses
 
-Distance in Earth radii (1.6–4). Longitudes move over the shortest arc.
+Distance in Earth radii (1.6–4), but ≥ 3.4 here: with fov 35° the globe overflows its square box below ~3.33. Longitudes move over the shortest arc.
 
 | Pose | lat | lon | distance | Why |
 |---|---|---|---|---|
 | Intro (section top) | 20 | 0 | 4.0 | as the hero's framing |
-| 1 temperature | 30 | 15 | 3.4 | Europe, Africa and the Arctic in one view |
-| 2 ice | 78 | −40 | 2.6 | above Greenland, the whole September pack visible |
-| 3 co2 | 19.5 | −155.6 | 3.4 | Mauna Loa, where CO₂ is measured (no spatial claim) |
-| 4 forest | −2 | 118 | 2.4 | Indonesia |
+| 1 temperature | 30 | 15 | 3.6 | Europe, Africa and the Arctic in one view |
+| 2 ice | 78 | −40 | 3.4 | above Greenland, the whole September pack visible |
+| 3 co2 | 19.5 | −155.6 | 3.8 | Mauna Loa, where CO₂ is measured (no spatial claim) |
+| 4 forest | −2 | 118 | 3.4 | Indonesia |
+
+### Light
+
+The story is history, not "right now": its globe is lit from just above and east of the camera
+(sun at pose lat + 15°, lon + 25°), so each chapter's region is in daylight. The hero and Explore
+keep the real sun.
 
 ### Temperature layer
 
@@ -555,8 +561,8 @@ Not amber: tree cover loss is not fire.
 **Desktop ≥ 1024 px:** grid `minmax(0, 34rem) minmax(0, 1fr)`, column gap `clamp(24px, 4vw, 64px)`,
 section padding as Explore. Right column: the stage, `position: sticky; top: 0; height: 100svh`,
 globe box square `min(80svh, 100%)`, centred; the decade/year label 16 px under the box. Left
-column: the four chapter `<article>`s, each `min-height: 160svh`, text block vertically placed at
-the article's top + 30svh (so it arrives as the camera settles).
+column: the four chapter `<article>`s, each `min-height: 160svh`; the text block is sticky at
+`top: 30svh` inside its article, so it stays readable while the camera rests, then scrolls away.
 
 **Mobile and tablet < 1024 px:** the stage is sticky at the top, `height: 45svh` (globe box
 `min(45svh, 100vw)`), on `--background`; articles scroll under it on `--background` with
