@@ -38,7 +38,7 @@ export function StorySection() {
   const { progress, active } = useStoryProgress(sectionRef, chapterRefs, {
     enabled: globe && !reducedMotion,
   });
-  const { data, failed } = useChapterData(active);
+  const { data, failed } = useChapterData(active, !globe);
   const [decade, setDecade] = useState(0);
   const temperature = data.temperature && temperatureCopy(data.temperature.meta);
   const decadeShown = reducedMotion && data.temperature ? data.temperature.meta.decades.length - 1 : decade;
@@ -154,9 +154,10 @@ export function StorySection() {
 
 /**
  * Loads each chapter's data file once the reader is within one chapter of it (a prefetch); before the
- * first scroll that is chapters 1–2. A failed file is remembered, not retried.
+ * first scroll that is chapters 1–2. Without a globe (`all`) the page is text and charts only, so every
+ * file loads at once (about 60 KB gzip in all). A failed file is remembered, not retried.
  */
-function useChapterData(active: number) {
+function useChapterData(active: number, all: boolean) {
   const [data, setData] = useState<StoryData>({});
   const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set());
   const started = useRef(new Set<string>());
@@ -164,14 +165,14 @@ function useChapterData(active: number) {
   useEffect(() => {
     CHAPTERS.forEach((c, i) => {
       const key = CHAPTER_DATA[c.id];
-      if (Math.abs(i - active) > 1 || started.current.has(key)) return;
+      if ((!all && Math.abs(i - active) > 1) || started.current.has(key)) return;
       started.current.add(key);
       loadHistory(key).then(
         (d) => setData((prev) => ({ ...prev, [key]: d })),
         () => setFailed((prev) => new Set(prev).add(key)),
       );
     });
-  }, [active]);
+  }, [active, all]);
 
   return { data, failed };
 }

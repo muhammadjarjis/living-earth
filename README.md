@@ -5,6 +5,21 @@
 Earthquakes (USGS) and active fires (NASA FIRMS) from the last 24 hours on a 3D Earth lit by the
 real sun. Data sources and credits are at the bottom of the page.
 
+The page has four parts:
+
+1. **Hero** — the live Earth (v1).
+2. **How we got here** (v2) — a scroll story in four chapters on a sticky globe: surface temperature
+   anomalies per decade (NASA GISTEMP), the September Arctic sea-ice edge (NSIDC), CO₂ at Mauna Loa
+   (NOAA GML) and tree cover loss in Indonesia (Global Forest Watch). Every number in the visuals is
+   also in the chapter text. With reduced motion the camera cuts between chapters and every visual is
+   shown in its final state; without WebGL the chapters show text and charts only.
+3. **Explore** (v2) — the last 24 hours on a globe you can turn and zoom, with layer toggles and a
+   list of the largest earthquakes.
+4. **Data & credits** — every source with its licence, citation, DOI and fetch date.
+
+Story and Explore are loaded only when the reader scrolls near them, so the first load is the same
+as v1.
+
 ## Run locally
 
 ```bash
@@ -28,8 +43,10 @@ Design: `DESIGN.md`. Plan: `docs/superpowers/plans/`. Imagery credits: `public/t
 ## Refreshing historical data
 
 The story's historical data (CO₂, tree cover loss, temperature, sea ice) is made by scripts in
-`scripts/history/` and committed as small files in `public/data/`. Nothing is downloaded during the
-Vercel build or by the server. Refresh it by hand monthly or yearly, then commit the result:
+`scripts/history/` and committed as small files in `public/data/` (about 60 KB gzip in all). It is
+**committed, not fetched at build**: nothing is downloaded during the Vercel build or by the server,
+and the browser loads each file from `/data/` when its chapter comes near. Refresh it by hand
+monthly or yearly, then commit the result:
 
 ```bash
 npm run data:all   # or one dataset: data:co2, data:forest, data:temperature, data:ice
@@ -41,7 +58,7 @@ licence, citation and fetch date in `public/data/sources.json`.
 
 ## Licences
 
-- **GSAP** (planned for the scroll story, v2b): "Standard 'No Charge' GSAP License", read on
+- **GSAP** (scroll story, ScrollTrigger): "Standard 'No Charge' GSAP License", read on
   2026-12-06 at https://gsap.com/standard-license (effective 30 April 2025, last modified 30 May
   2025). GSAP and all its plugins, including ScrollTrigger, are free for any website, commercial or
   not. It forbids using GSAP in no-code visual animation tools that compete with Webflow's animation

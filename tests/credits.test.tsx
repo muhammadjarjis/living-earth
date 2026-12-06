@@ -21,13 +21,10 @@ const fires = (satellite?: unknown) =>
     source: "NASA FIRMS",
     ...(satellite === undefined ? {} : { satellite }),
   });
-const quakes = () =>
-  Response.json({ items: [], fetchedAt: new Date(NOW).toISOString(), source: "USGS" });
+const quakes = () => Response.json({ items: [], fetchedAt: new Date(NOW).toISOString(), source: "USGS" });
 
 function stubApi(firesResponse: () => Response) {
-  const fetchMock = vi.fn((url: string) =>
-    Promise.resolve(url.includes("/api/fires") ? firesResponse() : quakes()),
-  );
+  const fetchMock = vi.fn((url: string) => Promise.resolve(url.includes("/api/fires") ? firesResponse() : quakes()));
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }
@@ -45,6 +42,25 @@ afterEach(() => {
 });
 
 describe("CREDITS", () => {
+  test("every historical source: a credit whose fetchedAt (and DOI) equal its sources.json record", () => {
+    const byName = new Map(CREDITS.map((c) => [c.name, c]));
+    for (const [key, src] of Object.entries(SOURCES) as [
+      string,
+      { name: string; fetchedAt: string; doi: string | null },
+    ][]) {
+      const credit = byName.get(src.name);
+      expect(credit, key).toBeTruthy();
+      expect(credit!.fetchedAt, key).toBe(src.fetchedAt);
+      expect(credit!.doi, key).toBe(src.doi);
+    }
+  });
+
+  test("the credits section shows every DOI recorded in sources.json", () => {
+    render(<Credits />);
+    const text = document.getElementById("credits")!.textContent!;
+    for (const src of Object.values(SOURCES) as { doi: string | null }[]) if (src.doi) expect(text).toContain(src.doi);
+  });
+
   test("the v1 sources, then the historical ones, by name only", () => {
     expect(CREDITS.map((c) => c.name)).toEqual([
       "USGS",
@@ -158,7 +174,11 @@ describe("Credits section", () => {
       expect(within(section).getByRole("heading", { level: 3, name })).toBeTruthy();
     }
     expect(within(section).getByText("Not for emergency use. Data may be delayed.")).toBeTruthy();
-    expect(within(section).getByRole("link", { name: /source code on GitHub/i }).getAttribute("href")).toBe(REPO_URL);
+    expect(
+      within(section)
+        .getByRole("link", { name: /source code on GitHub/i })
+        .getAttribute("href"),
+    ).toBe(REPO_URL);
     expect(REPO_URL).toBe("https://github.com/muhammadjarjis/living-earth");
     expect(within(section).getByText(/Non-commercial/)).toBeTruthy();
   });

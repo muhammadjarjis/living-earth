@@ -182,6 +182,7 @@ export function Hero() {
 
   return (
     <section
+      id="hero"
       ref={sectionRef}
       data-rect="section"
       className="relative isolate min-h-[max(100svh,640px)] overflow-hidden bg-background"

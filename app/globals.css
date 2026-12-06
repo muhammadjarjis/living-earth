@@ -100,14 +100,15 @@ body {
 }
 
 /* Explore (DESIGN.md §12, option A). --explore-min-h holds the lazily mounted section's room
-   (LazyMount and the section), so mounting it moves nothing. Calculated, not yet measured in a
-   browser: check at 375, 768 and 1280 px (CLS 0) and change the variable, not the content. */
+   (LazyMount and the section), so mounting it moves nothing. Measured 2026-12-07 (natural height /
+   reserve): 375 px 1833/1847, 768 px 2075/2112, 1280 px 1259/1280. Re-measure after content changes;
+   change the variable, not the content. */
 :root {
-  --explore-min-h: calc(100vw + 90rem);
+  --explore-min-h: calc(100vw + 92rem);
 }
 @media (min-width: 768px) {
   :root {
-    --explore-min-h: calc(min(100vw, 640px) + 90rem);
+    --explore-min-h: calc(min(100vw, 640px) + 92rem);
   }
 }
 @media (min-width: 1024px) {
@@ -185,14 +186,15 @@ body {
 }
 
 /* Story (DESIGN.md §13, option A "Margin notes"). --story-min-h holds the lazily mounted section's
-   room (LazyMount and the section): padding + heading + stage (mobile) + 4 chapters. Calculated, not
-   yet measured: check at 375, 768 and 1280 px (CLS 0) and change the variable, not the content. */
+   room (LazyMount and the section): padding + heading + stage (mobile) + 4 chapters. Measured
+   2026-12-07 (natural height / reserve): 375 px 5180/5201, 768 px 6440/6483, 1280 px 5442/5456.
+   Re-measure after content changes; change the variable, not the content. */
 :root {
   --story-min-h: calc(605svh + 18rem);
 }
 @media (min-width: 1024px) {
   :root {
-    --story-min-h: calc(640svh + 20rem);
+    --story-min-h: calc(640svh + 21rem);
   }
 }
 .story {
