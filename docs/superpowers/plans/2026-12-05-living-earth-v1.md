@@ -31,7 +31,7 @@
 2. **FIRMS returns non-CSV text** (invalid key message, HTML error page, empty body): parser returns `[]`, route answers 502, no crash. → Task 4.
 3. **`FIRMS_MAP_KEY` missing in the deploy:** `/api/fires` answers 503 `{ error: "fires_unconfigured" }`, quakes unaffected, key never echoed. → Task 4.
 4. **Points at the edges** (lat ±90, lon ±180, lon 179.9 vs −179.9): placed on the sphere correctly, no NaN. → Task 2.
-5. **Very large fire counts** (≥ 30,000 rows/day is normal for VIIRS world): capped to `MAX_FIRES = 4000` by highest FRP before sending to the client. → Task 4.
+5. **Very large fire counts** (thousands to tens of thousands of rows/day for VIIRS world; e.g. ~6,800): capped to `MAX_FIRES = 4000` by highest FRP before sending to the client. → Task 4.
 
 ---
 
@@ -134,6 +134,7 @@ DESIGN.md                    from Designer (Task 6)
   - route with `fetch` mocked to reject, and to return status 500 → 502 `{ error: "quakes_unavailable" }`.
 - [ ] **Step 2:** Run tests. Expected: FAIL.
 - [ ] **Step 3:** Implement parser; route uses `fetch(url, { next: { revalidate: 600 } })`, `export const revalidate = 600`, 8 s timeout via `AbortSignal.timeout(8000)`.
+  - Note: `cacheComponents` was removed from `next.config.ts`; it does not allow route segment config such as `export const revalidate`.
 - [ ] **Step 4:** Run tests. Expected: PASS.
 - [ ] **Step 5:** Commit `feat: /api/quakes from USGS with 10-min cache`.
 
@@ -145,8 +146,8 @@ DESIGN.md                    from Designer (Task 6)
 
 **Interfaces:**
 - Consumes: `Fire`, `LiveResponse<T>` (Task 2).
-- Produces: `parseFirmsCsv(csv: string): Fire[]`; `capFires(fires: Fire[], max: number): Fire[]` (highest `frp` first); `MAX_FIRES = 4000`; `GET /api/fires` → `200 LiveResponse<Fire>` with `source: "NASA FIRMS"`, `503 { error: "fires_unconfigured" }`, or `502 { error: "fires_unavailable" }`.
-- Upstream: `https://firms.modaps.eosdis.nasa.gov/api/area/csv/${FIRMS_MAP_KEY}/VIIRS_SNPP_NRT/world/1`. Columns used: `latitude, longitude, frp, confidence, acq_date, acq_time` (`acq_time` is `HHMM` UTC). Confidence map: `l→low, n→nominal, h→high`.
+- Produces: `parseFirmsCsv(csv: string): Fire[]`; `isFirmsCsv(csv: string): boolean` (header present, even with no rows); `capFires(fires: Fire[], max: number): Fire[]` (highest `frp` first); `MAX_FIRES = 4000`; `FIRMS_SOURCES`; `type FiresResponse = LiveResponse<Fire> & { satellite: string }` (`lib/types.ts`); `GET /api/fires` → `200 FiresResponse` with `source: "NASA FIRMS"` and `satellite` = the source used, `503 { error: "fires_unconfigured" }`, or `502 { error: "fires_unavailable" }`.
+- Upstream: `https://firms.modaps.eosdis.nasa.gov/api/area/csv/${FIRMS_MAP_KEY}/${source}/world/1`, sources tried in order `VIIRS_NOAA20_NRT` → `VIIRS_NOAA21_NRT` → `VIIRS_SNPP_NRT`; the first with ≥ 1 valid fire wins (a source can return only the header). Each fetch: `cache: "no-store"`, timeout min(8 s, rest of a 15 s total budget), skipped under 1 s left; `export const maxDuration = 20`. Columns used: `latitude, longitude, frp, confidence, acq_date, acq_time` (`acq_time` is `HHMM` UTC). Confidence map: `l→low, n→nominal, h→high`.
 
 - [ ] **Step 1: Failing tests:**
   - fixture → 5 fires, confidence mapped, `acquiredAt` = UTC epoch of `acq_date` + `acq_time`.
@@ -156,7 +157,7 @@ DESIGN.md                    from Designer (Task 6)
   - route, env `FIRMS_MAP_KEY="SECRET123"`, fetch → fixture: 200, `source === "NASA FIRMS"`, and `JSON.stringify(body)` does not contain `SECRET123`.
   - route, fetch returns `"Invalid MAP_KEY."` with 200, or rejects → 502 `fires_unavailable`, body without the key.
 - [ ] **Step 2:** Run tests. Expected: FAIL.
-- [ ] **Step 3:** Implement; same cache/timeout as Task 3; errors logged without the URL.
+- [ ] **Step 3:** Implement; `export const revalidate = 600`, but cache the parsed, capped result with `unstable_cache(fetchFires, ["firms-viirs-world-1d", "v2"], { revalidate: 600 })`, not `next.revalidate` (the raw CSV is > 2 MB, and Next logs the full URL, with the key, for oversized fetch-cache entries); total failure throws, so it is not cached; errors logged without the URL.
 - [ ] **Step 4:** Run tests. Expected: PASS.
 - [ ] **Step 5:** Commit `feat: /api/fires from NASA FIRMS, key server-only, capped`.
 
