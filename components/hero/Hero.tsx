@@ -293,6 +293,12 @@ export function Hero() {
               </span>{" "}
               <span>Active fire · size = fire power (FRP)</span>
             </li>
+            {/* Mouse/trackpad only: a plain wheel scrolls the page, so say how to zoom. */}
+            {globe && (
+              <li aria-hidden="true" className="hidden pointer-fine:list-item">
+                Drag to rotate · Ctrl/⌘ + scroll to zoom
+              </li>
+            )}
           </ul>
           <p className="flex flex-wrap items-center gap-x-6">
             <a href="#credits" className="text-link pointer-events-auto">

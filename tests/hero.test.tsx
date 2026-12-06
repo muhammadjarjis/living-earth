@@ -306,6 +306,24 @@ describe("Hero: the globe gets pointer input (drag, zoom)", () => {
   });
 });
 
+describe("Hero: zoom hint (wheel zoom needs Ctrl/⌘)", () => {
+  const HINT = "Drag to rotate · Ctrl/⌘ + scroll to zoom";
+
+  test("shown with a globe, for fine pointers only, hidden from screen readers", () => {
+    renderHero();
+    const hint = screen.getByText(HINT);
+    expect(hint.className).toContain("pointer-fine:");
+    expect(hint.className).toContain("hidden");
+    expect(hint.closest("[aria-hidden='true']")).toBeTruthy();
+  });
+
+  test("not shown in static mode (nothing to drag)", () => {
+    mocks.mode = "static";
+    renderHero();
+    expect(screen.queryByText(HINT)).toBeNull();
+  });
+});
+
 describe("Hero: page structure and accessibility", () => {
   test("page has a main landmark and the h1", () => {
     render(<Home />);

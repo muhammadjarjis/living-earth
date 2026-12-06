@@ -12,6 +12,7 @@ import type { Fire, Quake, RenderMode } from "../../lib/types";
 import { Atmosphere } from "./Atmosphere";
 import { Earth } from "./Earth";
 import { markerScreen } from "./marker-screen";
+import { requireModifierForWheelZoom } from "./wheel-guard";
 import { PointLayer, quakeSize, toFirePoints, toQuakePoints } from "./PointLayer";
 
 const LITE_MAX_FIRES = 1000;
@@ -126,6 +127,8 @@ export function GlobeCanvas({ mode, quakes, fires, paused = false, onLargestQuak
  * Touch: OrbitControls sets `touch-action: none`, so a finger on the globe could never scroll the
  * page. `pan-y` gives vertical one-finger drags back to the browser (page scroll; the controls get
  * pointercancel and stop); horizontal drags still rotate, and pinch still zooms.
+ *
+ * Wheel: a plain mouse wheel scrolls the page; zoom needs Ctrl/⌘ + wheel (or a trackpad pinch).
  */
 function Controls({ orbit }: { orbit: boolean }) {
   const clock = useThree((s) => s.clock);
@@ -135,6 +138,11 @@ function Controls({ orbit }: { orbit: boolean }) {
     const el = controls.current?.domElement;
     if (el) el.style.touchAction = "pan-y";
   });
+  // The element drei connected to; R3F never swaps it, so once is enough.
+  useEffect(() => {
+    const el = controls.current?.domElement;
+    return el ? requireModifierForWheelZoom(el) : undefined;
+  }, []);
   const dragging = useRef(false);
   // First orbit starts when the 1.6 s intro sweep ends.
   const idleSince = useRef(INTRO_S - RESUME_AFTER_S);

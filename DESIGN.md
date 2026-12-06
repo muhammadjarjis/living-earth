@@ -133,6 +133,8 @@ Scene
 - `OrbitControls`: rotate on drag, no pan, zoom 1.6–4.0 radii; damping 0.08. Start at 4.0 radii (the
   globe fills ~82% of its square box). Touch: `touch-action: pan-y`, so a vertical one-finger drag
   scrolls the page; horizontal drags rotate, pinch zooms.
+  Mouse wheel: a plain wheel scrolls the page; zoom needs Ctrl/⌘ + wheel (a trackpad pinch sends
+  that). A legend line `Drag to rotate · Ctrl/⌘ + scroll to zoom` shows for fine pointers only.
 
 Sun
 - Sun direction = `latLonToVector3(declination, subsolarLon, 1)` from the current UTC time;
