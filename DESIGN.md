@@ -255,3 +255,216 @@ Suomi NPP VIIRS data from Miguel Román, NASA GSFC" for Black Marble). Font lice
 - Legend uses words and shapes, not colour alone.
 - Visible focus on every control; touch targets ≥ 44×44 px; no hover-only information.
 - Headline is the page `h1`.
+
+## 12. Explore (v2 Task 3, used by Tasks 4–5)
+
+Approved 2026-12-06: layout option A "Side column", plus Clear/Esc to drop the selection.
+No new fonts or colours. The section `h2` reuses Instrument Serif (§3 reserved it for the
+headline; same font, one more heading level).
+
+### Copy
+
+| Element | Text | Style |
+|---|---|---|
+| `h2` (`id="explore-title"`; section `id="explore"`, `aria-labelledby="explore-title"`) | `Explore the last 24 hours` | display 400, `clamp(2.25rem, 2.5vw + 1.25rem, 3.5rem)`, line height 1, `--foreground`; no eyebrow label |
+| Intro (one line) | `Turn the globe, zoom in, and select any earthquake or fire to see what happened, where and when.` | sans 400, 1rem / 1.6, `--muted`, max 60ch, 12 px below the `h2` |
+| Hint, fine pointer | `Drag to rotate · Ctrl/⌘ + scroll to zoom` | sans 400, 0.875rem / 1.5, `--muted` |
+| Hint, coarse pointer | `Drag to rotate · pinch to zoom` | same |
+| List heading (`h3`) | `Largest earthquakes` | sans 500, 1rem, `--foreground` |
+| Panel, nothing selected | `Select a point on the globe` | sans 400, 1rem, `--muted` |
+| List, quakes ok but 0 | `No earthquakes in the last 24 h` (replaces the rows) | sans 400, 1rem, `--muted` |
+| Status line, fires unavailable | `Live fire data unavailable` | sans 400, 0.875rem, `--muted` |
+| Status line, quakes unavailable | `Live quake data unavailable` (§8); the list shows the same text | same |
+| Clear button | `Clear` (accessible name `Clear selection`) | sans 500, 0.875rem, `--muted`, hover `--foreground` |
+| Panel link (quakes only) | `View on USGS` + visually hidden ` (opens in a new tab)` | `.text-link` |
+
+### Layout
+
+Section padding: inline `clamp(24px, 5vw, 80px)` (as `.hero-pad`); block 6rem (≥ 1024 px),
+4rem (< 1024 px). Heading block (h2 + intro) max 40rem, then 2.5rem gap to the content.
+
+**Desktop ≥ 1024 px** — grid `minmax(0, 1fr) 24rem`, column gap `clamp(24px, 3vw, 48px)`,
+`align-items: start`.
+- Left: globe box, square, side `min(80svh, 760px, 100%)`, `position: sticky; top: 2rem`,
+  centred in its column. Zoom pill inside the box, bottom-right, inset 16 px. Hint 12 px under the
+  box, left-aligned.
+- Right column, **fixed heights**, so the row is always 912 px tall:
+
+| Block | Height |
+|---|---|
+| Toggle row (two pills side by side, gap 8 px) | 44 px |
+| gap | 12 px |
+| Status line (empty but reserved when both layers are ok) | 20 px |
+| gap | 20 px |
+| Detail panel (fixed; content never exceeds it, title max 3 lines) | 20rem (320 px) |
+| gap | 24 px |
+| List heading | 32 px |
+| 10 list rows × 44 px | 440 px |
+
+- List row (desktop, one line, `button`): `M 6.1` (mono 500 0.875rem, `--quake`, width 3.5rem) ·
+  place (sans 0.875rem, `--foreground`, one line with ellipsis) · `3 h ago` (mono 0.8125rem,
+  `--muted`, right-aligned). Row top border 1 px `rgb(243 239 231 / 0.08)`, padding-inline 12 px,
+  hover background `rgb(243 239 231 / 0.04)`. The button's accessible name has the full place,
+  e.g. "Magnitude 6.1, 112 km SW of Abepura, Indonesia, 3 h ago". Fewer than 10 quakes: the rows
+  that exist; the block keeps its 440 px.
+
+```
+┌──────────────────────────────────────────────────────────────────┐
+│ Explore the last 24 hours                                        │
+│ Turn the globe, zoom in, and select any earthquake or fire …     │
+│                                                                  │
+│      ╭─────────────────╮          [◯ Earthquakes 37] [● Fires 1,204]
+│   ╭──  ░▓▓▓▓▓▓░       ──╮         (status line)                  │
+│  │  ░▓▓▓▓◎▓▓▓▓  ✶ ░░     │      │ ◯ EARTHQUAKE          Clear    │
+│  │  ░▓▓▓▓▓▓  ✶✶ ░        │      │ M 5.4 · 10 km S of Tokyo, Japan│
+│   ╰── ░░▓▓▓▓✶░░       ──╯   [+] │ Depth             35 km        │
+│      ╰─────────────────╯    [−] │ Time              1 h ago      │
+│  Drag to rotate · Ctrl/⌘ + scroll to zoom │ Location 35.70° N, … │
+│  (globe box sticky)             │ View on USGS ↗                 │
+│                                   Largest earthquakes            │
+│                                   M 6.1  112 km SW of Ab…  3 h ago│
+│                                   … 10 rows                      │
+└──────────────────────────────────────────────────────────────────┘
+```
+
+**Tablet 768–1023 px** — as mobile; globe box side `min(100vw, 640px)`, centred; panel, status
+line and list max 40rem.
+
+**Mobile < 768 px** — one column, in this order:
+heading block → toggle row (wraps if needed, gap 8 px) → 16 px → globe box, full bleed, side
+`100vw` (zoom pill inside, bottom-right, inset 12 px) → 16 px → hint → 16 px → status line
+(20 px, reserved) → detail panel, height **20rem** fixed → 32 px → list heading (40 px) → 10 rows
+× 64 px, two lines: `M 6.1 · 10 km · 3 h ago` (mono 0.8125rem, magnitude in `--quake`, rest
+`--muted`), then place (sans 0.875rem, `--foreground`, one line with ellipsis).
+
+```
+┌───────────────────────┐
+│ Explore the last      │
+│ 24 hours              │
+│ Turn the globe, …     │
+│ [◯ Earthquakes 37]    │
+│ [● Fires 1,204]       │
+│╭─────────────────────╮│
+││   ░▓▓▓◎▓▓▓  ✶       ││  globe box = 100vw square
+││   ░▓▓▓▓ ✶✶░    [+]  ││
+││                [−]  ││
+│╰─────────────────────╯│
+│ Drag to rotate ·      │
+│ pinch to zoom         │
+│ Select a point on the │
+│ globe                 │
+│ Largest earthquakes   │
+│ M 6.1 · 10 km · 3 h   │
+│ 112 km SW of Abep…    │
+└───────────────────────┘
+```
+
+### Layer toggles
+
+- `button` with `aria-pressed`; pill height 44 px, padding-inline 14 px, inner gap 10 px,
+  `rounded-full`, background `--scrim`.
+- Content: swatch 12 px · label `Earthquakes` / `Fires` (sans 500 0.875rem) · count (mono 500
+  0.8125rem, `tabular-nums`, `37`, `1,204`). Accessible name = the visible text ("Earthquakes 37").
+- Swatch keeps the shape rule (§2): quake = 1.5 px ring, fire = filled dot.
+- **On:** border 1 px `var(--quake)` / `var(--fire)` — the DOM tokens equal `QUAKE_COLOR` `#FF6A5A`
+  and `FIRE_COLOR` `#FFB547` in `components/globe/PointLayer.tsx` (use the tokens, not raw hex);
+  swatch in that colour; text `--foreground`.
+- **Off:** border 1 px `rgb(243 239 231 / 0.16)`; swatch `--muted` at 50% opacity; text `--muted`.
+- Hover: background `rgb(243 239 231 / 0.08)` (as the hero pause button).
+- **Unavailable:** `disabled`, count `—`, border 1 px dashed `rgb(243 239 231 / 0.16)`; the status
+  line names the layer (copy above).
+- 0 points with status ok: stays enabled, count `0`.
+
+### Zoom buttons
+
+- One vertical pill: background `--scrim`, border 1 px `rgb(243 239 231 / 0.16)`, `rounded-full`,
+  two 44 × 44 px buttons, glyphs `+` and `−` (U+2212), mono 1.25rem, `--foreground`.
+- `aria-label` `Zoom in` → `zoomBy(0.8)`, `Zoom out` → `zoomBy(1.25)`. Hover as toggles.
+- Hidden in static mode (no globe).
+
+### Detail panel
+
+`aria-live="polite"`, `aria-atomic="true"`. Not a card: desktop has a 1 px border-left,
+mobile a 1 px border-top, `rgb(243 239 231 / 0.16)`, with 24 px padding on that side.
+Content, top to bottom:
+1. **Kind row** (44 px tall): swatch + `EARTHQUAKE` / `ACTIVE FIRE` (mono 0.75rem, uppercase,
+   tracking 0.14em, `--muted`) on the left; **Clear** button on the right — shown only while a point
+   is selected; text button, min 44 × 44 px, padding-inline 12 px.
+2. **Title**: `describeQuake(...).title` / `describeFire(...).title` exactly as returned; sans 500,
+   1.25rem / 1.3, `--foreground`, max 3 lines (clamp), 8 px under the kind row.
+3. **Rows** as `<dl>`, 12 px under the title, in the order `lib/explore.ts` returns: `dt` sans
+   0.875rem `--muted`, `dd` mono 0.875rem `--foreground` `tabular-nums`; each row 1 px top border
+   `rgb(243 239 231 / 0.08)`, padding 10 px 0.
+4. **Link** (quakes only): `View on USGS` with `describeQuake(...).href`, `target="_blank"`,
+   `rel="noopener"`.
+
+Nothing selected: only `Select a point on the globe` (no kind row, no Clear).
+Content swap: opacity fade 200 ms `--ease-out`; instant with reduced motion.
+
+### Clearing the selection
+
+- Ways: the **Clear** button; **Esc** while focus is anywhere inside `#explore` and a point is
+  selected; a click on empty space on the globe; switching off the selected point's layer.
+- Result: `onSelect(null)`; the panel shows `Select a point on the globe`; the highlight ring and the
+  list row's selected state go away.
+- Focus after Clear or Esc: moves to the first enabled toggle in the toggle row (the Clear button
+  no longer exists, so focus must not be left on it). Click on empty globe and layer-off do not move
+  focus.
+- Esc with nothing selected does nothing (no `preventDefault`).
+
+### Selected point
+
+- Globe: one extra ring (quake-ring geometry) at the item's lat/lon, colour `#F3EFE7`
+  (`--foreground`) at 0.9, size `max(2 × item size, 0.02)` radii (`quakeSize` / `fireSize`), no pulse.
+  Same for quakes and fires. It differs from the hero's largest-quake marker (1.6×, 50%). Explore has
+  no largest-quake callout.
+- List: the selected row has `aria-current="true"`, background `rgb(243 239 231 / 0.06)` and a 2 px
+  inset bar in `--foreground` on the left.
+
+### Globe box
+
+- Square, `aspect-ratio: 1`, background `--background`; canvas `aria-hidden="true"`, not focusable;
+  stars as in the hero.
+- Camera starts at 4.0 radii (globe ≈ 82% of the box) with the hero's default view (§5); zoom
+  1.6–4.0 radii (`clampDistance`); no pan; no auto-rotation in Explore.
+- Wheel as in §5: plain wheel scrolls the page; Ctrl/⌘ + wheel zooms. Touch: `touch-action: pan-y`.
+- Static mode: the box shows `public/fallback/earth.webp` with `alt=""`; toggles with counts,
+  status line, panel and list stay and work.
+
+### LazyMount height (CLS)
+
+`<LazyMount minHeight="var(--explore-min-h)">`, and the mounted `<section id="explore">` gets
+`min-height: var(--explore-min-h)` too, defined in `app/globals.css`:
+
+| Width | `--explore-min-h` |
+|---|---|
+| < 768 px | `calc(100vw + 90rem)` |
+| 768–1023 px | `calc(min(100vw, 640px) + 90rem)` |
+| ≥ 1024 px | `80rem` |
+
+**Not measured yet.** These are calculated from the fixed heights above plus an estimated heading
+block (~8rem desktop, ~10rem mobile). Dev must measure the mounted section in a browser at **375,
+768 and 1280 px** wide and set the variable so it equals the real height, changing the variable, not
+the content. Check for no layout shift (CLS 0 from this section), including the case where the
+`↓ Data & credits` link jumps to `#credits` and mounts Explore while Credits is on screen.
+
+### Keyboard and focus
+
+- Tab order: toggles → zoom buttons → Clear (when shown) → panel link → list rows. The canvas is
+  not in the tab order; the list is the keyboard path to every quake.
+- Focus ring on every control: `outline: 2px solid var(--foreground); outline-offset: 2px`
+  (as the §7 pause button and `.text-link`); `:focus-visible` only.
+- Activating a list row selects the quake and calls `flyTo`; focus stays on the row. Below
+  1024 px the panel is then scrolled into view with `scrollIntoView({ block: "nearest" })`
+  (`behavior: "smooth"`, or `"auto"` with reduced motion).
+- Touch targets ≥ 44 × 44 px everywhere (desktop list rows are 44 px tall).
+
+### Motion
+
+| | Full | Lite | Reduced motion |
+|---|---|---|---|
+| `flyTo` | camera 800 ms, `--ease-in-out` | same | jumps, no animation |
+| Zoom buttons | distance over 400 ms, `--ease-out` | same | jumps |
+| Orbit | damping 0.08 | same | damping off |
+| Quake pulse, fire flicker | as the hero (§7) | none | none |
+| Panel content | fade 200 ms | same | instant |
