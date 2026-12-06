@@ -22,6 +22,9 @@ export type Credit = {
 export const TREE_COVER_LOSS_CAVEAT =
   "Tree cover loss is the removal or death of tree cover from any cause, including plantation harvest and fire; it does not always mean permanent forest removal.";
 
+/** The tree cover loss version named in the Story's forest note (part of sources.json's `version`, tested). */
+export const FOREST_DATASET_VERSION = "UMD tree cover loss v1.13 (2001–2025)";
+
 // Licence wording paraphrases or quotes the linked official pages (read 2026-12-06).
 export const CREDITS: Credit[] = [
   {

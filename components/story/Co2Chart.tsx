@@ -1,14 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useRef, useState, type RefObject } from "react";
 import type { Co2Data } from "../../lib/history/types";
 import { buildPath, co2Copy, co2Frame, co2Scale } from "../../lib/story/co2-path";
+import { useDesktop, useScrub, useWidth } from "./chart-hooks";
 
 const M = { top: 12, right: 64, bottom: 22, left: 34 };
 const WIDE = "(min-width: 768px)";
-/** Only here is the chapter text sticky (§13 layout); below, it scrolls away before the line could finish. */
-const DESKTOP = "(min-width: 1024px)";
-const matches = (q: string) => typeof window.matchMedia === "function" && window.matchMedia(q).matches;
 
 type Props = {
   data: Co2Data;
@@ -21,36 +19,22 @@ type Props = {
 
 /** DESIGN.md §13 CO₂ chart: monthly ppm (thin), trend (thick), the Maunakea months, the latest point. */
 export function Co2Chart({ data, progress, animate: allowed, live }: Props) {
-  const [desktop] = useState(() => matches(DESKTOP));
+  const desktop = useDesktop();
   const animate = allowed && desktop;
   const box = useRef<HTMLDivElement>(null);
-  const [w, setW] = useState(340);
-  const [h] = useState(() => (matches(WIDE) ? 220 : 180));
+  const w = useWidth(box);
+  const [h] = useState(() => (typeof window.matchMedia === "function" && window.matchMedia(WIDE).matches ? 220 : 180));
   const last = data.t[data.t.length - 1];
-  const [scrolled, setScrolled] = useState(() => co2Frame(data, progress.current ?? 0));
+  // One React render per month drawn, not per frame.
+  const month = useCallback(
+    (p: number) => {
+      const v = co2Frame(data, p);
+      return v >= last ? last : Math.floor(v * 12) / 12;
+    },
+    [data, last],
+  );
+  const scrolled = useScrub(progress, month, animate && live);
   const upTo = animate ? scrolled : last;
-
-  useEffect(() => {
-    const el = box.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(([e]) => setW(Math.max(200, Math.round(e.contentRect.width))));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
-  // Follows the scroll while chapter 3 is near; one React render per change of month, not per frame.
-  useEffect(() => {
-    if (!animate || !live) return;
-    let raf = 0;
-    const tick = () => {
-      const v = co2Frame(data, progress.current ?? 0);
-      const next = v >= last ? last : Math.floor(v * 12) / 12;
-      setScrolled((prev) => (prev === next ? prev : next));
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [animate, live, data, progress, last]);
 
   const iw = w - M.left - M.right;
   const ih = h - M.top - M.bottom;

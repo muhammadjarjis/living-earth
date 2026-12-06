@@ -9,6 +9,7 @@ import { iceCopy } from "../../lib/story/ice";
 import { temperatureCopy } from "../../lib/story/temperature";
 import { useRenderMode } from "../hero/useRenderMode";
 import { Co2Chart } from "./Co2Chart";
+import { ForestChart } from "./ForestChart";
 import { useStoryProgress } from "./useStoryProgress";
 
 // WebGL is client-only; three.js and GSAP stay in this lazily mounted chunk, never in the hero's.
@@ -116,6 +117,14 @@ export function StorySection() {
                         </p>
                       ))}
                       {c.id === "temperature" && <TemperatureLegend />}
+                      {c.id === "forest" && data.forest && (
+                        <ForestChart
+                          data={data.forest}
+                          progress={progress}
+                          animate={globe && !reducedMotion}
+                          live={Math.abs(active - 3) <= 1}
+                        />
+                      )}
                       {c.id === "co2" && data.co2 && (
                         <Co2Chart
                           data={data.co2}

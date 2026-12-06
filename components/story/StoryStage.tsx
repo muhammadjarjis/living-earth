@@ -12,6 +12,7 @@ import { Earth } from "../globe/Earth";
 import { glFactory } from "../globe/renderer";
 import { Stars } from "../globe/Stars";
 import type { StoryData } from "../../lib/story/copy";
+import { ForestMarker } from "./layers/ForestMarker";
 import { IceLayer } from "./layers/IceLayer";
 import { TemperatureLayer } from "./layers/TemperatureLayer";
 
@@ -49,6 +50,13 @@ export function StoryStage({ mode, progress, active, reducedMotion, data, onDeca
   const [ready, setReady] = useState(false);
   const onReady = useCallback(() => setReady(true), []);
   const [cameraPosition] = useState(() => poseToPosition(INTRO_POSE));
+  const forestLabel = useRef<HTMLSpanElement>(null);
+  const placeForestLabel = useCallback((x: number, y: number, opacity: number) => {
+    const el = forestLabel.current;
+    if (!el) return;
+    el.style.opacity = String(opacity);
+    el.style.transform = `translate(${x}px, ${y}px) translateY(-50%)`;
+  }, []);
 
   return (
     <div
@@ -88,8 +96,25 @@ export function StoryStage({ mode, progress, active, reducedMotion, data, onDeca
           />
         )}
         <Atmosphere sun={sun} />
+        {/* Always mounted once loaded, so it keeps setting the label's opacity (0 outside chapter 4). */}
+        {data.forest && (
+          <ForestMarker
+            centroid={data.forest.centroid}
+            progress={progress}
+            active={active}
+            reducedMotion={reducedMotion}
+            onLabel={placeForestLabel}
+          />
+        )}
         <CameraRig progress={progress} active={active} reducedMotion={reducedMotion} onLight={setSun} />
       </Canvas>
+      <span
+        ref={forestLabel}
+        className="pointer-events-none absolute top-0 left-0 rounded-full bg-scrim px-2 py-0.5 font-mono text-[0.8125rem] font-medium whitespace-nowrap text-foreground"
+        style={{ opacity: 0 }}
+      >
+        Indonesia
+      </span>
     </div>
   );
 }

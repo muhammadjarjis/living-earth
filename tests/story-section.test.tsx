@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
     active: number;
     progress: { current: number };
     reducedMotion: boolean;
-    data: { temperature?: unknown; ice?: unknown };
+    data: { temperature?: unknown; ice?: unknown; forest?: unknown };
     onDecade?: (i: number) => void;
     onIceYear?: (i: number) => void;
   },
@@ -38,6 +38,14 @@ vi.mock("gsap", () => ({
 vi.mock("gsap/ScrollTrigger", () => ({ ScrollTrigger: { create: mocks.create } }));
 
 import { StorySection } from "../components/story/StorySection";
+
+const FOREST = {
+  region: "Indonesia",
+  canopyThresholdPct: 30,
+  years: [2001, 2002, 2003],
+  lossHa: [500_000, 2_422_066, 1_234_567],
+  centroid: { lat: -2, lon: 118 },
+};
 
 const CO2 = {
   t: [1958.208, 1959.042, 1959.958, 2026.792],
@@ -77,17 +85,15 @@ beforeEach(() => {
   mocks.stage = null;
   mocks.create.mockReset().mockImplementation(() => ({ kill: mocks.kill }));
   mocks.kill.mockReset();
-  mocks.load
-    .mockReset()
-    .mockImplementation((key: string) =>
-      key === "temperature"
-        ? Promise.resolve({ meta: TEMP_META, cells: new Uint8Array() })
-        : key === "ice"
-          ? Promise.resolve(ICE)
-          : key === "co2"
-            ? Promise.resolve(CO2)
-            : new Promise(() => {}),
-    );
+  mocks.load.mockReset().mockImplementation((key: string) => {
+    const fixtures: Record<string, unknown> = {
+      temperature: { meta: TEMP_META, cells: new Uint8Array() },
+      ice: ICE,
+      co2: CO2,
+      forest: FOREST,
+    };
+    return key in fixtures ? Promise.resolve(fixtures[key]) : new Promise(() => {});
+  });
   vi.stubGlobal(
     "matchMedia",
     vi.fn((q: string) => ({
@@ -283,5 +289,35 @@ describe("StorySection", () => {
     mocks.desktop = true;
     render(<StorySection />);
     expect(await reach()).toBeLessThan(4);
+  });
+
+  test("chapter 4: bar chart named by its peak, a hidden year/loss table, every bar under reduced motion", async () => {
+    ioAt(3);
+    mocks.reduced = true;
+    render(<StorySection />);
+    const chart = await screen.findByRole("img", { name: /tree cover loss.*2001.*2003.*2002: 2\.4 Mha/i });
+    const chapter = document.querySelectorAll("#story article")[3];
+    expect(chapter.contains(chart)).toBe(true);
+    expect(chart.querySelectorAll("[data-testid=forest-bar]")).toHaveLength(3);
+    const table = chapter.querySelector("table")!;
+    expect(table.className).toContain("sr-only");
+    expect(table.querySelectorAll("tbody tr")).toHaveLength(3);
+    expect(screen.getByRole("columnheader", { name: "Tree cover loss (ha)" })).toBeTruthy();
+    expect(chapter.textContent!.toLowerCase()).not.toContain("deforestation");
+    expect(mocks.stage!.data.forest).toBeTruthy();
+  });
+
+  test("chapter 4: on desktop the bars appear with the scroll", async () => {
+    mocks.desktop = true;
+    render(<StorySection />);
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(4));
+    const fourth = mocks.create.mock.calls[3][0] as { onUpdate: (s: { progress: number }) => void };
+    act(() => fourth.onUpdate({ progress: 0 }));
+    const chart = await screen.findByRole("img", { name: /tree cover loss/i });
+    await act(() => new Promise((r) => requestAnimationFrame(() => r(undefined))));
+    expect(chart.querySelectorAll("[data-testid=forest-bar]")).toHaveLength(0);
+    act(() => fourth.onUpdate({ progress: 0.75 }));
+    await act(() => new Promise((r) => requestAnimationFrame(() => r(undefined))));
+    expect(chart.querySelectorAll("[data-testid=forest-bar]")).toHaveLength(3);
   });
 });
