@@ -9,10 +9,12 @@ import type { Fire, Quake } from "../../lib/types";
 import type { ScreenPoint } from "../globe/GlobeCanvas";
 import { placeCallout } from "../globe/callout-placement";
 import { useLiveData } from "../live/LiveDataProvider";
+import { afterFirstPaint } from "./after-first-paint";
 import { StaticEarth } from "./StaticEarth";
 import { useRenderMode } from "./useRenderMode";
 
-// WebGL is client-only; the bundle loads only once the mode is full or lite.
+// WebGL is client-only; the bundle loads only once the mode is full or lite and the first frame is
+// painted (the poster holds the box meanwhile), so three.js stays off the critical path.
 const GlobeCanvas = dynamic(() => import("../globe/GlobeCanvas").then((m) => m.GlobeCanvas), { ssr: false });
 
 const COUNT_UP_MS = 800;
@@ -83,7 +85,11 @@ function ageLine(quakes: LiveState<Quake>, fires: LiveState<Fire>, now: number):
 }
 
 export function Hero() {
-  const mode = useRenderMode();
+  // The globe's real WebGL context can still fail (the probe only checks the API): then static.
+  const [globeFailed, setGlobeFailed] = useState(false);
+  const onGlobeError = useCallback(() => setGlobeFailed(true), []);
+  const detected = useRenderMode();
+  const mode = globeFailed ? "static" : detected;
   const reducedMotion = useSyncExternalStore(subscribeReduced, getReduced, () => false);
   const { quakes, fires } = useLiveData();
   // The hero credit line stays "NASA FIRMS"; the satellite name is shown in the credits section.
@@ -155,6 +161,9 @@ export function Hero() {
 
   const globe = mode === "full" || mode === "lite";
 
+  const [painted, setPainted] = useState(false);
+  useEffect(() => (globe ? afterFirstPaint(() => setPainted(true)) : undefined), [globe]);
+
   // The poster stays under the canvas until the canvas has faded in over it.
   const [globeReady, setGlobeReady] = useState(false);
   const [globeShown, setGlobeShown] = useState(false);
@@ -174,7 +183,7 @@ export function Hero() {
       <div ref={globeBoxRef} data-rect="box" className="globe-box">
         {/* From the server render on: the box is never empty and the poster is the LCP element. */}
         {!(globe && globeShown) && <StaticEarth />}
-        {globe && (
+        {globe && painted && (
           <GlobeCanvas
             mode={mode}
             quakes={quakeItems}
@@ -182,6 +191,7 @@ export function Hero() {
             paused={paused}
             onLargestQuakeScreen={onLargestQuakeScreen}
             onReady={onGlobeReady}
+            onError={onGlobeError}
           />
         )}
         {globe && (

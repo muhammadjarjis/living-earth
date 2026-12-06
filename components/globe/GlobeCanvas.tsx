@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import { Color, Vector3 } from "three";
-import { capFires, MAX_FIRES } from "../../lib/data/firms";
+import { capFires } from "../../lib/data/firms";
+import { globeBudget, SMALL_SCREEN } from "../../lib/globe-budget";
 import { latLonToVector3 } from "../../lib/geo";
 import { largestQuake } from "../../lib/largest-quake";
 import { subsolarPoint, sunDirection } from "../../lib/sun";
@@ -12,10 +13,10 @@ import type { Fire, Quake, RenderMode } from "../../lib/types";
 import { Atmosphere } from "./Atmosphere";
 import { Earth } from "./Earth";
 import { markerScreen } from "./marker-screen";
+import { glFactory } from "./renderer";
 import { requireModifierForWheelZoom } from "./wheel-guard";
 import { PointLayer, quakeSize, toFirePoints, toQuakePoints } from "./PointLayer";
 
-const LITE_MAX_FIRES = 1000;
 const PULSE_MAX_AGE_MS = 6 * 3_600_000;
 /** At 4 radii with FOV 35° the globe fills ~82% of a square canvas, uncropped (DESIGN.md §4 box). */
 const CAMERA_DISTANCE = 4;
@@ -40,6 +41,8 @@ type Props = {
   onLargestQuakeScreen?: (p: ScreenPoint | null) => void;
   /** Called once the textures are in and the canvas starts its 400 ms fade-in (the hero then drops its poster). */
   onReady?: () => void;
+  /** No WebGL 2 context after all (the canvas never renders); the hero then falls back to static. */
+  onError?: () => void;
 };
 
 export type ScreenPoint = { x: number; y: number; visible: boolean };
@@ -53,10 +56,13 @@ const subscribeReduced = (cb: () => void) => {
 const getReduced = () => window.matchMedia(REDUCED).matches;
 
 /** Client-only (WebGL). Task 8 loads it with next/dynamic and ssr: false. */
-export function GlobeCanvas({ mode, quakes, fires, paused = false, onLargestQuakeScreen, onReady: onReadyProp }: Props) {
+export function GlobeCanvas({ mode, quakes, fires, paused = false, onLargestQuakeScreen, onReady: onReadyProp, onError }: Props) {
   const reducedMotion = useSyncExternalStore(subscribeReduced, getReduced, () => false);
   const full = mode === "full";
   const animate = full && !paused && !reducedMotion;
+  // Decided once on mount, like the render mode: a rotated phone does not reload textures.
+  const [smallScreen] = useState(() => window.matchMedia(SMALL_SCREEN).matches);
+  const budget = globeBudget(mode, smallScreen);
 
   // Sun position: now, then once a minute.
   const [now, setNow] = useState(() => Date.now());
@@ -73,6 +79,8 @@ export function GlobeCanvas({ mode, quakes, fires, paused = false, onLargestQuak
   });
 
   const [ready, setReady] = useState(false);
+  // R3F reads `gl` once, when it creates the renderer (the hero passes a stable onError).
+  const gl = useMemo(() => glFactory(() => onError?.()), [onError]);
   // Through a ref: Earth's texture load depends on this callback and must not run again.
   const readyListener = useRef(onReadyProp);
   useEffect(() => {
@@ -91,12 +99,12 @@ export function GlobeCanvas({ mode, quakes, fires, paused = false, onLargestQuak
       largest,
       recent: toQuakePoints(recent),
       older: toQuakePoints(older),
-      fires: toFirePoints(capFires(fires, full ? MAX_FIRES : LITE_MAX_FIRES)),
+      fires: toFirePoints(capFires(fires, budget.maxFires)),
       marker: largest
         ? [{ lat: largest.lat, lon: largest.lon, size: quakeSize(largest.mag) * 1.6, color: MARKER_COLOR }]
         : [],
     };
-  }, [quakes, fires, now, full]);
+  }, [quakes, fires, now, budget.maxFires]);
 
   return (
     <div
@@ -113,10 +121,10 @@ export function GlobeCanvas({ mode, quakes, fires, paused = false, onLargestQuak
         dpr={full ? [1, 2] : [1, 1.5]}
         frameloop={animate ? "always" : "demand"}
         camera={{ fov: 35, near: 0.1, far: 100, position: cameraPosition }}
-        gl={{ antialias: true, alpha: true }}
+        gl={gl}
       >
         <Stars />
-        <Earth mode={mode} sun={sun} intro={full && !reducedMotion} onReady={onReady} />
+        <Earth mode={budget.textures} sun={sun} intro={full && !reducedMotion} onReady={onReady} />
         <Atmosphere sun={sun} />
         <PointLayer points={layers.fires} radius={1.003} shape="disc" flicker={animate} />
         <PointLayer points={layers.older} radius={1.002} />

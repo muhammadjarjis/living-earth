@@ -4,17 +4,13 @@ import { useSyncExternalStore } from "react";
 import { chooseRenderMode } from "../../lib/render-mode";
 import type { RenderMode } from "../../lib/types";
 
-/** Probe the browser once: WebGL via a throwaway canvas, reduced motion, memory, cores. */
+/**
+ * Probe the browser once: WebGL 2 (three r187 needs it), reduced motion, memory, cores. WebGL is
+ * checked by its API only — a throwaway context would block the main thread during hydration (TBT);
+ * if the globe's real context then fails, the hero falls back to static (components/globe/renderer.ts).
+ */
 export function detectRenderMode(): RenderMode {
-  let webgl = false;
-  try {
-    const canvas = document.createElement("canvas");
-    const gl = (canvas.getContext("webgl2") ?? canvas.getContext("webgl")) as WebGLRenderingContext | null;
-    webgl = gl !== null;
-    gl?.getExtension("WEBGL_lose_context")?.loseContext(); // free the probe context now
-  } catch {
-    webgl = false;
-  }
+  const webgl = typeof window.WebGL2RenderingContext === "function";
   const reducedMotion =
     typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const nav = navigator as Navigator & { deviceMemory?: number };

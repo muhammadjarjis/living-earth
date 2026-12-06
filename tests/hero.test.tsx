@@ -14,6 +14,7 @@ type GlobeProps = {
   paused?: boolean;
   onLargestQuakeScreen?: (p: { x: number; y: number; visible: boolean } | null) => void;
   onReady?: () => void;
+  onError?: () => void;
 };
 
 const mocks = vi.hoisted(() => ({
@@ -21,12 +22,21 @@ const mocks = vi.hoisted(() => ({
   quakes: { data: null, status: "loading" } as LiveState<Quake>,
   fires: { data: null, status: "loading" } as LiveState<Fire>,
   globe: null as GlobeProps | null,
+  /** null: afterFirstPaint runs at once; an array: callbacks wait here until a test runs them. */
+  paintQueue: null as (() => void)[] | null,
 }));
 
 vi.mock("../components/hero/useLive", () => ({
   useLive: (url: string) => (url.includes("fires") ? mocks.fires : mocks.quakes),
 }));
 vi.mock("../components/hero/useRenderMode", () => ({ useRenderMode: () => mocks.mode }));
+vi.mock("../components/hero/after-first-paint", () => ({
+  afterFirstPaint: (cb: () => void) => {
+    if (mocks.paintQueue) mocks.paintQueue.push(cb);
+    else cb();
+    return () => {};
+  },
+}));
 // next/dynamic(() => import("…/GlobeCanvas")) → a stub that records its props (no WebGL in jsdom).
 vi.mock("next/dynamic", () => ({
   default: () =>
@@ -87,6 +97,7 @@ beforeEach(() => {
   vi.setSystemTime(NOW);
   mockReducedMotion(true);
   mocks.mode = "full";
+  mocks.paintQueue = null;
   mocks.quakes = layer(QUAKES, "ok", 5);
   mocks.fires = layer(FIRES, "ok", 5);
   mocks.globe = null;
@@ -250,6 +261,26 @@ describe("Hero: render modes", () => {
     expect(mocks.globe?.mode).toBe("full");
     expect(mocks.globe?.quakes).toBe(before?.quakes);
     expect(mocks.globe?.onLargestQuakeScreen).toBe(before?.onLargestQuakeScreen);
+  });
+
+  test("the globe (three.js, WebGL) mounts only after the first paint, when the browser is idle (TBT)", () => {
+    mocks.paintQueue = [];
+    renderHero();
+    expect(screen.queryByTestId("globe")).toBeNull();
+    expect(screen.getByAltText("Earth from space")).toBeTruthy(); // the poster holds the box meanwhile
+    expect(mocks.paintQueue).toHaveLength(1);
+    act(() => mocks.paintQueue![0]());
+    expect(screen.getByTestId("globe")).toBeTruthy();
+  });
+
+  test("the globe's WebGL context fails → static: poster stays, no canvas, no Pause, no drag hint", () => {
+    renderHero();
+    expect(screen.getByRole("button", { name: "Pause rotation" })).toBeTruthy();
+    act(() => mocks.globe?.onError?.());
+    expect(screen.queryByTestId("globe")).toBeNull();
+    expect(screen.getByAltText("Earth from space")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Pause rotation" })).toBeNull();
+    expect(screen.queryByText(/Drag to rotate/)).toBeNull();
   });
 
   test("lite → GlobeCanvas, no Pause button (nothing rotates)", () => {

@@ -60,6 +60,7 @@ const FRAGMENT = /* glsl */ `
 `;
 
 type Props = {
+  /** Texture pair to load (lib/globe-budget.ts: small screens get "lite" even in full mode). */
   mode: Exclude<RenderMode, "static">;
   /** Unit vector to the sun (lib/sun.ts). */
   sun: [number, number, number];

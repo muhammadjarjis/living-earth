@@ -2,15 +2,15 @@ import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { detectRenderMode, useRenderMode } from "../components/hero/useRenderMode";
 
+/** webgl: the browser has the WebGL 2 API (three r187 needs WebGL 2; WebGL 1 alone → static). */
 function stubDevice({ webgl, reduce, memory, cores }: { webgl: boolean; reduce?: boolean; memory?: number; cores: number }) {
-  const loseContext = vi.fn();
-  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(((() =>
-    webgl ? { getExtension: () => ({ loseContext }) } : null) as unknown) as HTMLCanvasElement["getContext"]);
+  const getContext = vi.spyOn(HTMLCanvasElement.prototype, "getContext");
+  vi.stubGlobal("WebGL2RenderingContext", webgl ? function WebGL2RenderingContext() {} : undefined);
   if (reduce !== undefined) {
     vi.stubGlobal("matchMedia", (q: string) => ({ matches: reduce && q.includes("reduce") }));
   }
   vi.stubGlobal("navigator", { ...navigator, deviceMemory: memory, hardwareConcurrency: cores });
-  return loseContext;
+  return getContext;
 }
 
 afterEach(() => {
@@ -24,10 +24,16 @@ describe("detectRenderMode", () => {
     expect(detectRenderMode()).toBe("static");
   });
 
-  test("WebGL, strong device → full, and the test context is released", () => {
-    const loseContext = stubDevice({ webgl: true, reduce: false, memory: 8, cores: 8 });
+  test("WebGL 2, strong device → full, without creating a context (a probe context costs a long task)", () => {
+    const getContext = stubDevice({ webgl: true, reduce: false, memory: 8, cores: 8 });
     expect(detectRenderMode()).toBe("full");
-    expect(loseContext).toHaveBeenCalled();
+    expect(getContext).not.toHaveBeenCalled();
+  });
+
+  test("WebGL 1 only → static (three r187 needs WebGL 2)", () => {
+    stubDevice({ webgl: false, reduce: false, memory: 8, cores: 8 });
+    vi.stubGlobal("WebGLRenderingContext", function WebGLRenderingContext() {});
+    expect(detectRenderMode()).toBe("static");
   });
 
   test("prefers-reduced-motion → lite", () => {
